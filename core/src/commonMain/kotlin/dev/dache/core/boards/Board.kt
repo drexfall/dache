@@ -5,7 +5,8 @@ import kotlinx.serialization.Serializable
 /**
  * A board the user put together: a grid of [widgets] in reading order, each [Widget.span] columns wide and
  * [Widget.effectiveHeight] rows tall, placed by [BoardGrid]. It belongs to one profile and shows that profile's
- * accounts. [icon] is shown beside its name; null shows the default.
+ * accounts. [icon] is shown beside its name; null shows the default. [background] is drawn behind the widgets;
+ * null is the app's plain surface.
  */
 @Serializable
 data class Board(
@@ -14,6 +15,7 @@ data class Board(
     val profileId: String,
     val widgets: List<Widget> = emptyList(),
     val icon: BoardIcon? = null,
+    val background: BoardBackground? = null,
 ) {
     fun widget(id: String): Widget? = widgets.firstOrNull { it.id == id }
 

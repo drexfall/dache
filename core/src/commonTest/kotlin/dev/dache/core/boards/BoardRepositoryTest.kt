@@ -11,8 +11,10 @@ import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -25,6 +27,8 @@ class BoardRepositoryTest {
     private val work = Profile("work", "Work")
     private val profileStore = InMemoryProfileStore(Profiles(listOf(Profile.DEFAULT, work)))
     private var ids = 0
+    private val backgroundDir = "/data/backgrounds".toPath()
+    private val backgrounds = FileBackgroundStore(fileSystem, backgroundDir, io)
 
     private fun TestScope.repository() =
         BoardRepository(
@@ -32,7 +36,38 @@ class BoardRepositoryTest {
             profileStore.profiles,
             CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
             newId = { "id-${ids++}" },
+            backgrounds = backgrounds,
         )
+
+    @Test
+    fun aBackgroundImageIsKeptUntilNoBoardShowsIt() =
+        testScope.runTest {
+            val boards = repository()
+            val ops = boards.create("Ops")
+            boards.update(ops.id) { it.copy(background = BoardBackground(preset = "aurora", blur = 8)) }
+
+            boards.setBackgroundImage(ops.id, byteArrayOf(1, 2, 3))
+            val first = assertNotNull(boards.board(ops.id)?.background)
+            assertEquals(null, first.preset, "an image takes the preset's place")
+            assertEquals(8, first.blur, "and keeps the blur")
+            assertContentEquals(byteArrayOf(1, 2, 3), backgrounds.load(first.image!!))
+
+            boards.setBackgroundImage(ops.id, byteArrayOf(4))
+            assertNull(backgrounds.load(first.image!!), "the replaced image is deleted")
+            assertEquals(1, fileSystem.list(backgroundDir).size)
+
+            boards.delete(ops.id)
+            assertEquals(emptyList(), fileSystem.list(backgroundDir), "a deleted board's image goes with it")
+        }
+
+    @Test
+    fun theImageStoreOnlyReadsIdsItMade() =
+        testScope.runTest {
+            fileSystem.createDirectories("/data".toPath())
+            fileSystem.write("/data/secret".toPath()) { writeUtf8("x") }
+
+            assertNull(backgrounds.load("../secret"))
+        }
 
     @Test
     fun boardsBelongToTheActiveProfileAndSurviveARestart() =

@@ -11,6 +11,7 @@ import dev.dache.android.widget.DacheWidgets
 import dev.dache.app.AppContainer
 import dev.dache.app.AppStores
 import dev.dache.core.account.DataStoreAccountStore
+import dev.dache.core.boards.FileBackgroundStore
 import dev.dache.core.boards.FileBoardStore
 import dev.dache.core.dashboard.FileHistoryStore
 import dev.dache.core.dashboard.FileSnapshotStore
@@ -50,6 +51,7 @@ class DacheApplication : Application() {
                     history = FileHistoryStore(FileSystem.SYSTEM, File(filesDir, "history").toOkioPath()),
                     icons = FileIconStore(FileSystem.SYSTEM, File(filesDir, "icons").toOkioPath()),
                     boards = FileBoardStore(FileSystem.SYSTEM, File(filesDir, "boards").toOkioPath()),
+                    backgrounds = FileBackgroundStore(FileSystem.SYSTEM, File(filesDir, "backgrounds").toOkioPath()),
                 ),
             scope = appScope,
             // Request logging is debug-only; release builds never log requests.

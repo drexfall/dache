@@ -67,7 +67,8 @@ class FileBoardStore(
  * The user's boards. [boards] are the active profile's, oldest first, and null until the profiles have loaded and
  * the active one has its boards. Every profile always has at least one: a profile without any is given the
  * [defaultBoard], named by [defaultName], and its last board can't be deleted. A board of a profile that is
- * deleted goes with it. Every change is saved at once.
+ * deleted goes with it. Every change is saved at once. Background images live in [backgrounds]; one no board shows
+ * any more is deleted.
  */
 class BoardRepository(
     private val store: BoardStore,
@@ -75,8 +76,14 @@ class BoardRepository(
     scope: CoroutineScope,
     private val defaultName: suspend () -> String = { DEFAULT_NAME },
     private val newId: () -> String = ::randomBoardId,
+    private val backgrounds: BackgroundStore = BackgroundStore.InMemory(),
 ) {
-    private val all = MutableStateFlow(store.load().map { it.copy(widgets = it.widgets.map(Widget::normalized)) })
+    private val all =
+        MutableStateFlow(
+            store.load().map {
+                it.copy(widgets = it.widgets.map(Widget::normalized), background = it.background?.normalized())
+            },
+        )
     private val lock = Mutex()
 
     val boards: StateFlow<List<Board>?> =
@@ -123,6 +130,18 @@ class BoardRepository(
         val changed = change(board).copy(id = board.id, profileId = board.profileId)
         all.update { boards -> boards.map { if (it.id == id) changed else it } }
         store.save(changed)
+        if (changed.background?.image != board.background?.image) backgrounds.keepShownBy(all.value)
+    }
+
+    /** Keeps [bytes] and shows them behind board [id], in place of its image or preset; its blur and cards stay. */
+    suspend fun setBackgroundImage(
+        id: String,
+        bytes: ByteArray,
+    ) {
+        val image = backgrounds.save(bytes)
+        update(id) { it.copy(background = (it.background ?: BoardBackground()).copy(image = image, preset = null)) }
+        // Saved before the board was, so an image no board took (the board went meanwhile) is cleared here.
+        lock.withLock { backgrounds.keepShownBy(all.value) }
     }
 
     /** Deletes board [id] unless it's its profile's last; returns whether it was deleted. */
@@ -145,9 +164,8 @@ class BoardRepository(
     private suspend fun removeLocked(id: String) {
         all.update { boards -> boards.filterNot { it.id == id } }
         store.delete(id)
+        backgrounds.keepShownBy(all.value)
     }
-
-    private fun String.cleanName(): String = trim().take(Board.MAX_NAME_LENGTH)
 
     companion object {
         /** The default board's name where no localized one is given, e.g. in tests. */
@@ -157,3 +175,9 @@ class BoardRepository(
 
 @OptIn(ExperimentalUuidApi::class)
 private fun randomBoardId(): String = Uuid.random().toString()
+
+private fun String.cleanName(): String = trim().take(Board.MAX_NAME_LENGTH)
+
+/** Deletes every image none of [boards] shows. */
+private suspend fun BackgroundStore.keepShownBy(boards: List<Board>) =
+    keepOnly(boards.mapNotNull { it.background?.image }.toSet())
