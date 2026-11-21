@@ -115,6 +115,7 @@ private fun BoardSection(
         modifier = Modifier.fillMaxWidth(),
     )
     BoardIconPicker(board.icon, onSelect = actions::setIcon)
+    BackgroundPicker(board.background, onChange = actions::setBackground, onUpload = actions::uploadBackground)
     Text(
         stringResource(Res.string.editor_nothing_selected),
         style = MaterialTheme.typography.bodySmall,

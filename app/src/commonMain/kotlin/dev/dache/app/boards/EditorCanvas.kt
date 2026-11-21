@@ -22,6 +22,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -55,6 +56,7 @@ import dev.dache.app.resources.editor_canvas_empty
 import dev.dache.app.resources.widget_select
 import dev.dache.app.ui.components.ContextMenuArea
 import dev.dache.app.ui.theme.LocalChartColors
+import dev.dache.core.boards.BoardBackground
 import dev.dache.core.boards.BoardGrid
 import dev.dache.core.boards.Widget
 import dev.dache.core.boards.WidgetData
@@ -98,6 +100,7 @@ fun EditorCanvas(
     dashboard: DashboardState,
     geometry: CanvasGeometry,
     modifier: Modifier = Modifier,
+    background: BoardBackground? = null,
 ) {
     val colors = LocalChartColors.current
     val density = LocalDensity.current
@@ -108,59 +111,71 @@ fun EditorCanvas(
                 it
         },
     ) {
-        val available = maxWidth - CANVAS_PADDING * 2
-        val gridWidth = maxOf(available, MIN_GRID_WIDTH)
-        val metrics = remember(gridWidth, density) { GridMetrics.of(gridWidth, Widget.MAX_SPAN, density) }
-        SideEffect { geometry.metrics = metrics }
-        val placements = remember(state.widgets) { BoardGrid.place(state.widgets, Widget.MAX_SPAN) }
-        // One spare row below the last widget, so there's always somewhere to drop at the end.
-        val rows = maxOf(BoardGrid.rows(placements) + 1, MIN_ROWS)
-        val padding = with(density) { CANVAS_PADDING.toPx() }
-        Box(
-            Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState())
-                .then(if (available < MIN_GRID_WIDTH) Modifier.horizontalScroll(rememberScrollState()) else Modifier),
-        ) {
+        // The board's own background, so what the editor shows is what the board will.
+        background?.let { BoardBackgroundLayer(it) }
+        CompositionLocalProvider(LocalCardOpacity provides (background?.cardOpacity ?: 1f)) {
+            val available = maxWidth - CANVAS_PADDING * 2
+            val gridWidth = maxOf(available, MIN_GRID_WIDTH)
+            val metrics = remember(gridWidth, density) { GridMetrics.of(gridWidth, Widget.MAX_SPAN, density) }
+            SideEffect { geometry.metrics = metrics }
+            val placements = remember(state.widgets) { BoardGrid.place(state.widgets, Widget.MAX_SPAN) }
+            // One spare row below the last widget, so there's always somewhere to drop at the end.
+            val rows = maxOf(BoardGrid.rows(placements) + 1, MIN_ROWS)
+            val padding = with(density) { CANVAS_PADDING.toPx() }
             Box(
                 Modifier
-                    .width(gridWidth + CANVAS_PADDING * 2)
-                    .pointerInput(
-                        state,
-                        metrics,
-                    ) { canvasGestures(state, geometry, metrics, Offset(padding, padding)) },
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .then(
+                        if (available <
+                            MIN_GRID_WIDTH
+                        ) {
+                            Modifier.horizontalScroll(rememberScrollState())
+                        } else {
+                            Modifier
+                        },
+                    ),
             ) {
-                Box(Modifier.padding(CANVAS_PADDING).width(gridWidth).onGloballyPositioned { geometry.grid = it }) {
-                    GridGuides(metrics, rows)
-                    if (state.widgets.isEmpty()) {
-                        Text(
-                            stringResource(Res.string.editor_canvas_empty),
-                            modifier = Modifier.fillMaxWidth().padding(top = ROW_HEIGHT),
-                            textAlign = TextAlign.Center,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = colors.secondaryText,
-                        )
-                    }
-                    WidgetGrid(state.widgets, metrics, minRows = rows, placements = placements) { widget, _ ->
-                        // A right click selects the widget too, so the properties show what the menu acts on.
-                        ContextMenuArea(
-                            canvasWidgetMenu(widget, state),
-                            onOpen = { state.select(widget.id) },
-                        ) { menuActions ->
-                            CanvasItem(
-                                widget = widget,
-                                selected = widget.id == state.selectedId,
-                                dragging = widget.id == state.drag?.widget?.id,
-                                dashboard = dashboard,
-                                now = now,
-                                onSelect = { state.select(widget.id) },
-                                modifier = menuActions,
+                Box(
+                    Modifier
+                        .width(gridWidth + CANVAS_PADDING * 2)
+                        .pointerInput(
+                            state,
+                            metrics,
+                        ) { canvasGestures(state, geometry, metrics, Offset(padding, padding)) },
+                ) {
+                    Box(Modifier.padding(CANVAS_PADDING).width(gridWidth).onGloballyPositioned { geometry.grid = it }) {
+                        GridGuides(metrics, rows)
+                        if (state.widgets.isEmpty()) {
+                            Text(
+                                stringResource(Res.string.editor_canvas_empty),
+                                modifier = Modifier.fillMaxWidth().padding(top = ROW_HEIGHT),
+                                textAlign = TextAlign.Center,
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = colors.secondaryText,
                             )
                         }
-                    }
-                    val selectedIndex = state.widgets.indexOfFirst { it.id == state.selectedId }
-                    if (selectedIndex >= 0 && state.drag == null) {
-                        SelectionFrame(metrics.rect(placements[selectedIndex]))
+                        WidgetGrid(state.widgets, metrics, minRows = rows, placements = placements) { widget, _ ->
+                            // A right click selects the widget too, so the properties show what the menu acts on.
+                            ContextMenuArea(
+                                canvasWidgetMenu(widget, state),
+                                onOpen = { state.select(widget.id) },
+                            ) { menuActions ->
+                                CanvasItem(
+                                    widget = widget,
+                                    selected = widget.id == state.selectedId,
+                                    dragging = widget.id == state.drag?.widget?.id,
+                                    dashboard = dashboard,
+                                    now = now,
+                                    onSelect = { state.select(widget.id) },
+                                    modifier = menuActions,
+                                )
+                            }
+                        }
+                        val selectedIndex = state.widgets.indexOfFirst { it.id == state.selectedId }
+                        if (selectedIndex >= 0 && state.drag == null) {
+                            SelectionFrame(metrics.rect(placements[selectedIndex]))
+                        }
                     }
                 }
             }

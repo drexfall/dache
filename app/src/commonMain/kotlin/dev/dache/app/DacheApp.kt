@@ -27,9 +27,11 @@ import dev.dache.app.actions.ActionsViewModel
 import dev.dache.app.actions.LocalActionHost
 import dev.dache.app.alerts.BackgroundChecksCard
 import dev.dache.app.alerts.BackgroundChecksPlatform
+import dev.dache.app.boards.BackgroundImages
 import dev.dache.app.boards.BoardEditorPage
 import dev.dache.app.boards.BoardPage
 import dev.dache.app.boards.BoardsViewModel
+import dev.dache.app.boards.LocalBackgroundImages
 import dev.dache.app.dashboard.DashboardViewModel
 import dev.dache.app.navigation.BackRequests
 import dev.dache.app.navigation.BackStack
@@ -252,6 +254,7 @@ private fun DacheContent(
             LocalActionHost provides actionHost,
             LocalStaleAfter provides staleAfter(alertSettings),
             LocalProviderIcons provides providerIcons,
+            LocalBackgroundImages provides BackgroundImages(container.backgroundImages::load),
         ) {
             ExternalLinkHost(confirm = confirmLinks, onStopAsking = { container.setConfirmExternalLinks(false) }) {
                 val sidebar: @Composable (

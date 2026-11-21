@@ -59,6 +59,7 @@ import dev.dache.app.ui.layout.FormFactor
 import dev.dache.app.ui.layout.LocalFormFactor
 import dev.dache.app.ui.layout.PageScaffold
 import dev.dache.core.boards.Board
+import dev.dache.core.boards.BoardBackground
 import dev.dache.core.boards.BoardIcon
 import dev.dache.core.boards.Widget
 import dev.dache.core.boards.WidgetData
@@ -78,6 +79,12 @@ interface BoardActions {
     fun saveWidgets(widgets: List<Widget>)
 
     fun newWidgetId(): String
+
+    /** Shows [background] behind the board; null for none. */
+    fun setBackground(background: BoardBackground?) = Unit
+
+    /** Keeps [bytes] and shows them behind the board. */
+    fun uploadBackground(bytes: ByteArray) = Unit
 }
 
 /**
@@ -101,64 +108,77 @@ fun BoardScreen(
     var deleting by remember { mutableStateOf(false) }
     val now = remember(state.lastUpdated) { Clock.System.now() }
 
-    PageScaffold(
-        title = board.name,
-        isRefreshing = state.isRefreshing,
-        onRefresh = onRefresh,
-        onOpenMenu = onOpenMenu,
-        lastUpdated = state.lastUpdated,
-        actions = {
-            IconButton(onClick = { onEdit(null) }) {
-                Icon(Icons.Filled.Edit, contentDescription = stringResource(Res.string.board_edit))
+    BoardBackdrop(board.background) { containerColor ->
+        PageScaffold(
+            title = board.name,
+            containerColor = containerColor,
+            isRefreshing = state.isRefreshing,
+            onRefresh = onRefresh,
+            onOpenMenu = onOpenMenu,
+            lastUpdated = state.lastUpdated,
+            actions = {
+                IconButton(onClick = { onEdit(null) }) {
+                    Icon(Icons.Filled.Edit, contentDescription = stringResource(Res.string.board_edit))
+                }
+                BoardMenu(onCustomize = { customizing = true }, onDelete = { deleting = true }.takeIf { canDelete })
+            },
+        ) {
+            if (state.accounts.isEmpty() && onConnectAccount != null) {
+                EmptyState(
+                    icon = Icons.Filled.Home,
+                    title = stringResource(Res.string.overview_empty_title),
+                    body = stringResource(Res.string.overview_empty_body),
+                ) {
+                    Button(onClick = onConnectAccount) { Text(stringResource(Res.string.action_connect_account)) }
+                }
+                return@PageScaffold
             }
-            BoardMenu(onCustomize = { customizing = true }, onDelete = { deleting = true }.takeIf { canDelete })
-        },
-    ) {
-        if (state.accounts.isEmpty() && onConnectAccount != null) {
-            EmptyState(
-                icon = Icons.Filled.Home,
-                title = stringResource(Res.string.overview_empty_title),
-                body = stringResource(Res.string.overview_empty_body),
-            ) {
-                Button(onClick = onConnectAccount) { Text(stringResource(Res.string.action_connect_account)) }
+            val navigator = LocalAppNavigator.current
+            StatusBanner(state.statuses.values) { status ->
+                state.accounts.firstOrNull { it.providerId == status.providerId }?.let {
+                    navigator.openAccount(
+                        it.id,
+                    )
+                }
             }
-            return@PageScaffold
-        }
-        val navigator = LocalAppNavigator.current
-        StatusBanner(state.statuses.values) { status ->
-            state.accounts.firstOrNull { it.providerId == status.providerId }?.let { navigator.openAccount(it.id) }
-        }
-        state.results.filter { it.error != null }.forEach { ProviderErrorCard(it, onRefresh) }
-        if (board.widgets.isEmpty()) {
-            EmptyState(
-                icon = Icons.Filled.Add,
-                title = stringResource(Res.string.board_empty_title),
-                body = stringResource(Res.string.board_empty_body),
-            ) {
-                OutlinedButton(onClick = { onEdit(null) }) { Text(stringResource(Res.string.board_open_editor)) }
-            }
-        } else {
-            if (LocalFormFactor.current == FormFactor.COMPACT) {
-                Text(stringResource(Res.string.board_edit_hint), style = MaterialTheme.typography.bodySmall)
-            }
-            BoxWithConstraints {
-                val columns =
-                    when {
-                        maxWidth < TWO_COLUMNS_FROM -> 1
-                        maxWidth < FOUR_COLUMNS_FROM -> 2
-                        else -> Widget.MAX_SPAN
-                    }
-                val metrics = GridMetrics.of(maxWidth, columns, LocalDensity.current)
-                WidgetGrid(board.widgets, metrics) { widget, _ ->
-                    val value = remember(widget, state, now) { WidgetData.evaluate(widget, state, now) }
-                    val menu = boardWidgetMenu(widget, board, actions, onEdit, onCustomize = { customizing = true })
-                    ContextMenuArea(menu) { menuActions ->
-                        WidgetCard(
-                            widget = widget,
-                            value = value,
-                            modifier = menuActions,
-                            onLongPress = { onEdit(widget.id) },
-                        )
+            state.results.filter { it.error != null }.forEach { ProviderErrorCard(it, onRefresh) }
+            if (board.widgets.isEmpty()) {
+                EmptyState(
+                    icon = Icons.Filled.Add,
+                    title = stringResource(Res.string.board_empty_title),
+                    body = stringResource(Res.string.board_empty_body),
+                ) {
+                    OutlinedButton(
+                        onClick = { onEdit(null) },
+                    ) { Text(stringResource(Res.string.board_open_editor)) }
+                }
+            } else {
+                if (LocalFormFactor.current == FormFactor.COMPACT) {
+                    Text(stringResource(Res.string.board_edit_hint), style = MaterialTheme.typography.bodySmall)
+                }
+                BoxWithConstraints {
+                    val columns =
+                        when {
+                            maxWidth < TWO_COLUMNS_FROM -> 1
+                            maxWidth < FOUR_COLUMNS_FROM -> 2
+                            else -> Widget.MAX_SPAN
+                        }
+                    val metrics = GridMetrics.of(maxWidth, columns, LocalDensity.current)
+                    WidgetGrid(board.widgets, metrics) { widget, _ ->
+                        val value = remember(widget, state, now) { WidgetData.evaluate(widget, state, now) }
+                        val menu =
+                            boardWidgetMenu(widget, board, actions, onEdit, onCustomize = {
+                                customizing =
+                                    true
+                            })
+                        ContextMenuArea(menu) { menuActions ->
+                            WidgetCard(
+                                widget = widget,
+                                value = value,
+                                modifier = menuActions,
+                                onLongPress = { onEdit(widget.id) },
+                            )
+                        }
                     }
                 }
             }

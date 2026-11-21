@@ -97,7 +97,7 @@ fun BoardEditorScreen(
         Box(Modifier.padding(padding).fillMaxSize().onGloballyPositioned { root = it }) {
             if (compact) {
                 Column(Modifier.fillMaxSize()) {
-                    EditorCanvas(state, dashboard, geometry, Modifier.weight(1f).fillMaxWidth())
+                    EditorCanvas(state, dashboard, geometry, Modifier.weight(1f).fillMaxWidth(), board.background)
                     HorizontalDivider()
                     Box(Modifier.fillMaxWidth().height(BOTTOM_PANEL_HEIGHT)) {
                         if (state.selected != null) {
@@ -134,7 +134,7 @@ fun BoardEditorScreen(
                         modifier = Modifier.width(LIBRARY_WIDTH).fillMaxHeight(),
                     )
                     VerticalDivider()
-                    EditorCanvas(state, dashboard, geometry, Modifier.weight(1f).fillMaxHeight())
+                    EditorCanvas(state, dashboard, geometry, Modifier.weight(1f).fillMaxHeight(), board.background)
                     VerticalDivider()
                     WidgetProperties(
                         state,

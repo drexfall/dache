@@ -25,6 +25,7 @@ import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
@@ -53,12 +54,15 @@ fun PageScaffold(
     header: (@Composable () -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
     floatingActionButton: @Composable () -> Unit = {},
+    /** Behind the body; transparent lets a page draw its own background under it. */
+    containerColor: Color = MaterialTheme.colorScheme.background,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val compact = LocalFormFactor.current == FormFactor.COMPACT
     val pullToRefresh = LocalPullToRefresh.current
     Scaffold(
         modifier = modifier,
+        containerColor = containerColor,
         floatingActionButton = floatingActionButton,
         topBar = {
             Column {

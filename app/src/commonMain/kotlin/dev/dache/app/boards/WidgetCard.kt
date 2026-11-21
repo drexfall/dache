@@ -254,7 +254,7 @@ internal fun WidgetSurface(content: @Composable () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxSize(),
         shape = RoundedCornerShape(12.dp),
-        color = colors.surface,
+        color = colors.surface.copy(alpha = colors.surface.alpha * LocalCardOpacity.current),
         border = BorderStroke(1.dp, colors.border),
     ) {
         Column(Modifier.padding(16.dp)) { content() }
