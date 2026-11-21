@@ -9,7 +9,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.Stable
@@ -42,6 +41,7 @@ import dev.dache.app.resources.background_preset_aurora
 import dev.dache.app.resources.background_preset_nebula
 import dev.dache.app.resources.background_preset_ocean
 import dev.dache.app.resources.background_preset_sunset
+import dev.dache.app.ui.layout.LocalOverBackground
 import dev.dache.core.boards.BoardBackground
 import org.jetbrains.compose.resources.StringResource
 import kotlin.math.PI
@@ -169,13 +169,13 @@ fun BoardBackgroundLayer(
 }
 
 /**
- * [content] in front of [background], drawn sharp, with a [Backdrop] for the widget cards that frost it; [content]
- * gets the colour to give its page, transparent over a background so it shows.
+ * [content] in front of [background], drawn sharp, with a [Backdrop] for the widget cards that frost it. Over a
+ * background, [LocalOverBackground] tells pages, bars and the sidebar to leave their surface out.
  */
 @Composable
 fun BoardBackdrop(
     background: BoardBackground?,
-    content: @Composable (containerColor: Color) -> Unit,
+    content: @Composable () -> Unit,
 ) {
     val backdrop = remember { Backdrop() }
     val art = background?.let { rememberBackdropArt(it) }
@@ -187,9 +187,10 @@ fun BoardBackdrop(
                 backdrop.size = it.size
             },
         )
-        CompositionLocalProvider(LocalBackdrop provides backdrop.takeIf { background != null }) {
-            content(if (background != null) Color.Transparent else MaterialTheme.colorScheme.background)
-        }
+        CompositionLocalProvider(
+            LocalBackdrop provides backdrop.takeIf { background != null },
+            LocalOverBackground provides (background != null),
+        ) { content() }
     }
 }
 

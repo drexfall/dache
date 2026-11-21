@@ -28,6 +28,7 @@ import dev.dache.app.actions.LocalActionHost
 import dev.dache.app.alerts.BackgroundChecksCard
 import dev.dache.app.alerts.BackgroundChecksPlatform
 import dev.dache.app.boards.BackgroundImages
+import dev.dache.app.boards.BoardBackdrop
 import dev.dache.app.boards.BoardEditorPage
 import dev.dache.app.boards.BoardPage
 import dev.dache.app.boards.BoardsViewModel
@@ -49,6 +50,7 @@ import dev.dache.app.navigation.keepingBoardIds
 import dev.dache.app.navigation.keepingBoards
 import dev.dache.app.navigation.pop
 import dev.dache.app.navigation.push
+import dev.dache.app.navigation.shownBy
 import dev.dache.app.navigation.sidebarEntry
 import dev.dache.app.preferences.PreferencesScreen
 import dev.dache.app.profiles.EditProfileActions
@@ -402,15 +404,18 @@ private fun DacheContent(
                     }
                 }
 
-                NavigationFrame(
-                    // The editor takes the whole window: it needs the width for its three panes.
-                    fullScreen = destination is Destination.BoardEditor,
-                    formFactor = formFactor,
-                    stackState = stackState,
-                    backRequests = platform.backRequests,
-                    sidebar = sidebar,
-                    page = page,
-                )
+                // A board's background fills the whole window, behind the sidebar and bars too.
+                BoardBackdrop(boards.orEmpty().shownBy(destination)?.background) {
+                    NavigationFrame(
+                        // The editor takes the whole window: it needs the width for its three panes.
+                        fullScreen = destination is Destination.BoardEditor,
+                        formFactor = formFactor,
+                        stackState = stackState,
+                        backRequests = platform.backRequests,
+                        sidebar = sidebar,
+                        page = page,
+                    )
+                }
 
                 IntegrityWarning(
                     signals = platform.signals,

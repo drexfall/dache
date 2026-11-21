@@ -101,6 +101,14 @@ fun BackStack.keepingBoards(boards: List<Board>?): BackStack {
 fun BackStack.keepingBoardIds(boardIds: Collection<String>): BackStack =
     filter { it.boardId == null || it.boardId in boardIds }.ifEmpty { listOf(Destination.Home) }
 
+/** The one of these boards [destination] shows: its own, or the first for home. Not the editor's. */
+fun List<Board>.shownBy(destination: Destination): Board? =
+    when (destination) {
+        is Destination.Board -> firstOrNull { it.id == destination.boardId }
+        Destination.Home -> firstOrNull()
+        else -> null
+    }
+
 /** The board this page shows or edits, if any. */
 val Destination.boardId: String?
     get() =

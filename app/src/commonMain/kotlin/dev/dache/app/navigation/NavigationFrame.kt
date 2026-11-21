@@ -2,6 +2,7 @@ package dev.dache.app.navigation
 
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.layout.width
+import androidx.compose.material3.DrawerDefaults
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -16,8 +17,10 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import dev.dache.app.ui.layout.FormFactor
+import dev.dache.app.ui.layout.LocalOverBackground
 import kotlinx.coroutines.launch
 
 /**
@@ -45,7 +48,12 @@ fun NavigationFrame(
             PermanentNavigationDrawer(
                 drawerContent = {
                     val width by animateDpAsState(if (collapsed) SIDEBAR_RAIL_WIDTH else SIDEBAR_WIDTH)
-                    PermanentDrawerSheet(Modifier.width(width)) { sidebar({}, collapsed, { collapsed = !collapsed }) }
+                    // Over a board's background the sidebar is see-through, like the page beside it.
+                    val over = LocalOverBackground.current
+                    val sheet = if (over) Color.Transparent else DrawerDefaults.standardContainerColor
+                    PermanentDrawerSheet(Modifier.width(width), drawerContainerColor = sheet) {
+                        sidebar({}, collapsed, { collapsed = !collapsed })
+                    }
                 },
             ) { page(null) }
         }
