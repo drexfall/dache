@@ -267,8 +267,14 @@ private fun DacheContent(
             LocalProviderIcons provides providerIcons,
         ) {
             ExternalLinkHost(confirm = confirmLinks, onStopAsking = { container.setConfirmExternalLinks(false) }) {
-                val sidebar: @Composable (onPicked: () -> Unit) -> Unit = { onPicked ->
+                val sidebar: @Composable (
+                    onPicked: () -> Unit,
+                    collapsed: Boolean,
+                    onToggleCollapsed: () -> Unit,
+                ) -> Unit = { onPicked, collapsed, onToggleCollapsed ->
                     Sidebar(
+                        collapsed = collapsed,
+                        onToggleCollapsed = onToggleCollapsed,
                         state = state,
                         current = destination.sidebarEntry,
                         onSelect = {

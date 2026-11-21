@@ -1,6 +1,7 @@
 package dev.dache.app.navigation
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -8,15 +9,18 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -31,6 +35,7 @@ import dev.dache.app.resources.app_name
 import dev.dache.app.resources.board_open_editor
 import dev.dache.app.resources.context_open
 import dev.dache.app.resources.nav_accounts_header
+import dev.dache.app.resources.nav_collapse
 import dev.dache.app.resources.nav_no_accounts
 import dev.dache.app.resources.nav_problems
 import dev.dache.app.resources.nav_refresh_failed
@@ -54,6 +59,7 @@ import kotlin.time.Clock
 /**
  * The active profile's boards, then its accounts, with the profile selector at the foot; managing any of them is
  * in Edit profile, from the selector. The first board is home, so it carries the count of every problem.
+ * [collapsed] narrows it to a rail of their icons; [onToggleCollapsed] switches between the two.
  */
 @Composable
 fun Sidebar(
@@ -66,14 +72,41 @@ fun Sidebar(
     boards: List<Board> = emptyList(),
     onEditProfile: () -> Unit = {},
     onOpenPreferences: () -> Unit = {},
+    collapsed: Boolean = false,
+    onToggleCollapsed: (() -> Unit)? = null,
 ) {
+    if (collapsed) {
+        SidebarRail(
+            state = state,
+            current = current,
+            onSelect = onSelect,
+            onExpand = onToggleCollapsed ?: {},
+            modifier = modifier,
+            profiles = profiles,
+            profileActions = profileActions,
+            boards = boards,
+            onEditProfile = onEditProfile,
+            onOpenPreferences = onOpenPreferences,
+        )
+        return
+    }
     Column(modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 16.dp)) {
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-            Text(
-                stringResource(Res.string.app_name),
-                style = MaterialTheme.typography.titleLarge,
-                modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
-            )
+            Row(
+                Modifier.padding(start = 16.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    stringResource(Res.string.app_name),
+                    style = MaterialTheme.typography.titleLarge,
+                    modifier = Modifier.weight(1f),
+                )
+                if (onToggleCollapsed != null) {
+                    IconButton(onClick = onToggleCollapsed) {
+                        Icon(Icons.Filled.Menu, contentDescription = stringResource(Res.string.nav_collapse))
+                    }
+                }
+            }
             BoardItems(boards, current, onSelect, state.summary.problemCount)
             AccountItems(state, current, onSelect)
         }
@@ -177,7 +210,7 @@ private fun BoardItems(
 
 /** A right click on a board: open it, or open it in the editor, with the board to go back to. */
 @Composable
-private fun boardMenu(
+internal fun boardMenu(
     board: Board,
     onSelect: (Destination) -> Unit,
 ): List<ContextMenuItem> =
@@ -191,7 +224,7 @@ private fun boardMenu(
 
 /** A right click on an account: open it or its settings, or the provider's own dashboard when there is one. */
 @Composable
-private fun accountMenu(
+internal fun accountMenu(
     account: ConnectedAccount,
     onSelect: (Destination) -> Unit,
 ): List<ContextMenuItem> {

@@ -89,7 +89,7 @@ private enum class ProfileDialog { CREATE, DELETE }
  * The active profile, at the foot of the sidebar. Tapping lists the profiles to switch to and lets the user add
  * or delete one, open Edit profile through [onEditProfile], or open the device's preferences through
  * [onOpenPreferences]; double-tapping moves straight to the next profile, wrapping around. [accountCount] is how
- * many accounts the active profile has.
+ * many accounts the active profile has. [compact] shows the profile's badge alone, for the collapsed sidebar.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -100,6 +100,7 @@ fun ProfileSwitcher(
     modifier: Modifier = Modifier,
     onEditProfile: () -> Unit = {},
     onOpenPreferences: () -> Unit = {},
+    compact: Boolean = false,
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<ProfileDialog?>(null) }
@@ -116,7 +117,7 @@ fun ProfileSwitcher(
             color = MaterialTheme.colorScheme.surfaceContainerHigh,
             modifier =
                 Modifier
-                    .fillMaxWidth()
+                    .then(if (compact) Modifier else Modifier.fillMaxWidth())
                     .clip(MaterialTheme.shapes.large)
                     .combinedClickable(
                         role = Role.Button,
@@ -137,6 +138,10 @@ fun ProfileSwitcher(
                         }
                     },
         ) {
+            if (compact) {
+                ProfileBadge(name, size = 36.dp, modifier = Modifier.padding(10.dp))
+                return@Surface
+            }
             Row(
                 Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically,

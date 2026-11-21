@@ -8,6 +8,8 @@
     <string name="nav_problems">%1$d problems</string>
     <string name="nav_refresh_failed">Refresh failed</string>
     <string name="action_open_navigation">Open navigation</string>
+    <string name="nav_collapse">Collapse sidebar</string>
+    <string name="nav_expand">Expand sidebar</string>
 
     <string name="profile_default">Default</string>
     <plurals name="profile_accounts">
