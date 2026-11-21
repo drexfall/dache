@@ -1,9 +1,15 @@
 package dev.dache.core.settings
 
+import androidx.datastore.preferences.core.PreferenceDataStoreFactory
+import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.intPreferencesKey
+import dev.dache.core.alerts.AlertSettings
 import dev.dache.core.security.IntegritySignal
 import dev.dache.core.security.IntegrityWarningSettings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
+import okio.Path.Companion.toPath
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -50,5 +56,26 @@ class DataStoreSettingsStoreTest {
                 )
             store.setIntegrityWarning(changed)
             assertEquals(changed, store.integrityWarning.first())
+        }
+
+    @Test
+    fun eachProfileKeepsItsOwnAlertSettingsStartingFromTheSharedOnes() =
+        runTest {
+            val file = Files.createTempDirectory("dache-settings").resolve("settings.preferences_pb").toString()
+            val dataStore = PreferenceDataStoreFactory.createWithPath(produceFile = { file.toPath() })
+            // Written the way the app stored alerts before they were per profile.
+            dataStore.edit {
+                it[booleanPreferencesKey("alerts")] = true
+                it[intPreferencesKey("alert_interval_minutes")] = 60
+            }
+            val store = DataStoreSettingsStore(dataStore)
+            val shared = AlertSettings(enabled = true, intervalMinutes = 60)
+
+            assertEquals(shared, store.alertSettings("work").first())
+            assertEquals(shared, store.alertSettings("home").first())
+
+            store.setAlertSettings("work", AlertSettings(enabled = false, ci = false))
+            assertEquals(AlertSettings(enabled = false, ci = false), store.alertSettings("work").first())
+            assertEquals(shared, store.alertSettings("home").first(), "another profile keeps what it had")
         }
 }

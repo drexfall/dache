@@ -1,7 +1,7 @@
 package dev.dache.app.desktop
 
 import dev.dache.core.alerts.AlertSettings
-import dev.dache.core.alerts.AlertStore
+import dev.dache.core.alerts.ProfileAlertStore
 import kotlinx.coroutines.flow.Flow
 import java.io.File
 
@@ -11,12 +11,15 @@ import java.io.File
  * same DataStore.
  */
 class HeadlessAlertStore(
-    private val settings: AlertStore,
+    private val settings: ProfileAlertStore,
     private val file: File,
-) : AlertStore {
-    override val alertSettings: Flow<AlertSettings> get() = settings.alertSettings
+) : ProfileAlertStore {
+    override fun alertSettings(profileId: String): Flow<AlertSettings> = settings.alertSettings(profileId)
 
-    override suspend fun setAlertSettings(settings: AlertSettings) = this.settings.setAlertSettings(settings)
+    override suspend fun setAlertSettings(
+        profileId: String,
+        settings: AlertSettings,
+    ) = this.settings.setAlertSettings(profileId, settings)
 
     override suspend fun reportedAlerts(): Set<String>? =
         file

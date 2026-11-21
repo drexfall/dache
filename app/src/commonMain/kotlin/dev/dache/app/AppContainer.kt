@@ -8,9 +8,11 @@ import dev.dache.core.account.AccountStore
 import dev.dache.core.account.ProfileStore
 import dev.dache.core.actions.ActionService
 import dev.dache.core.actions.WriteLog
+import dev.dache.core.alerts.ActiveProfileAlertStore
 import dev.dache.core.alerts.AlertSettings
 import dev.dache.core.alerts.AlertStore
 import dev.dache.core.alerts.BackgroundCheck
+import dev.dache.core.alerts.ProfileAlertStore
 import dev.dache.core.boards.BoardRepository
 import dev.dache.core.boards.BoardStore
 import dev.dache.core.dashboard.DashboardRepository
@@ -41,7 +43,8 @@ class AppStores(
     /** Usually the same store as [accounts], so profiles and their accounts are kept together. */
     val profiles: ProfileStore,
     val settings: SettingsStore,
-    val alerts: AlertStore,
+    /** Alert settings per profile; [AppContainer.alertStore] shows the active profile's. */
+    val alerts: ProfileAlertStore,
     val writeLog: WriteLog,
     val plugins: PluginStore,
     /** The last refresh, shown until the first one of this process finishes. */
@@ -67,7 +70,7 @@ class AppContainer(
     private val httpClient: HttpClient = createPluginHttpClient(),
 ) {
     val settingsStore: SettingsStore = stores.settings
-    val alertStore: AlertStore = stores.alerts
+    val alertStore: AlertStore = ActiveProfileAlertStore(stores.alerts, stores.profiles.profiles)
     val writeLog: WriteLog = stores.writeLog
     private val accountStore = stores.accounts
     private val pluginStore = stores.plugins
