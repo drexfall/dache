@@ -1,6 +1,7 @@
 package dev.dache.app.navigation
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -15,10 +16,14 @@ import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -34,7 +39,6 @@ import dev.dache.app.resources.board_open_editor
 import dev.dache.app.resources.context_open
 import dev.dache.app.resources.nav_accounts_header
 import dev.dache.app.resources.nav_add_account
-import dev.dache.app.resources.nav_boards_header
 import dev.dache.app.resources.nav_manage_accounts
 import dev.dache.app.resources.nav_new_board
 import dev.dache.app.resources.nav_no_accounts
@@ -59,8 +63,9 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
 /**
- * The profile switcher, the active profile's boards, then one entry per account in the profile, then account
- * management. The first board is home, so it carries the count of every problem.
+ * The active profile's boards, then one entry per account in the profile and one row to manage or add accounts.
+ * Plugins and the profile switcher stay at the bottom while the rest scrolls. The first board is home, so it
+ * carries the count of every problem.
  */
 @Composable
 fun Sidebar(
@@ -73,29 +78,67 @@ fun Sidebar(
     profileActions: ProfileActions = ProfileActions.None,
     boards: List<Board> = emptyList(),
     onNewBoard: (() -> Unit)? = null,
+    onEditProfile: () -> Unit = {},
+    onOpenPreferences: () -> Unit = {},
 ) {
-    Column(
-        modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp),
-    ) {
-        Text(
-            stringResource(Res.string.app_name),
-            style = MaterialTheme.typography.titleLarge,
-            modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
+    Column(modifier.fillMaxHeight().padding(horizontal = 12.dp, vertical = 16.dp)) {
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
+            Text(
+                stringResource(Res.string.app_name),
+                style = MaterialTheme.typography.titleLarge,
+                modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
+            )
+            NavigationItems(state, current, onSelect, onAddAccount, boards, onNewBoard)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 12.dp))
+        NavigationDrawerItem(
+            label = { Text(stringResource(Res.string.nav_plugins)) },
+            icon = { Icon(Icons.Filled.Build, contentDescription = null) },
+            selected = current == Destination.Plugins,
+            onClick = { onSelect(Destination.Plugins) },
         )
         ProfileSwitcher(
             profiles = profiles,
             accountCount = state.accounts.size,
             actions = profileActions,
-            modifier = Modifier.padding(bottom = 12.dp),
+            modifier = Modifier.padding(top = 8.dp),
+            onEditProfile = onEditProfile,
+            onOpenPreferences = onOpenPreferences,
         )
+    }
+}
+
+/** Boards, then accounts and the row that manages them: everything that scrolls. */
+@Composable
+private fun NavigationItems(
+    state: DashboardState,
+    current: Destination,
+    onSelect: (Destination) -> Unit,
+    onAddAccount: () -> Unit,
+    boards: List<Board>,
+    onNewBoard: (() -> Unit)?,
+) {
+    Column {
         BoardItems(boards, current, onSelect, onNewBoard, state.summary.problemCount)
 
-        Text(
-            stringResource(Res.string.nav_accounts_header),
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
-        )
+        // Adding an account sits on the header, so the accounts group ends in a single row that manages them.
+        Row(
+            Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                stringResource(Res.string.nav_accounts_header),
+                style = MaterialTheme.typography.labelMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.weight(1f),
+            )
+            // A header-sized target: the usual 48dp would push the list down.
+            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
+                IconButton(onClick = onAddAccount, modifier = Modifier.size(32.dp)) {
+                    Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.nav_add_account))
+                }
+            }
+        }
         if (state.accounts.isEmpty()) {
             Text(
                 stringResource(Res.string.nav_no_accounts),
@@ -145,23 +188,10 @@ fun Sidebar(
             }
         }
         NavigationDrawerItem(
-            label = { Text(stringResource(Res.string.nav_add_account)) },
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            selected = false,
-            onClick = onAddAccount,
-        )
-        HorizontalDivider(Modifier.padding(vertical = 12.dp))
-        NavigationDrawerItem(
             label = { Text(stringResource(Res.string.nav_manage_accounts)) },
             icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-            selected = current == Destination.ManageAccounts,
-            onClick = { onSelect(Destination.ManageAccounts) },
-        )
-        NavigationDrawerItem(
-            label = { Text(stringResource(Res.string.nav_plugins)) },
-            icon = { Icon(Icons.Filled.Build, contentDescription = null) },
-            selected = current == Destination.Plugins,
-            onClick = { onSelect(Destination.Plugins) },
+            selected = current == Destination.EditProfile,
+            onClick = { onSelect(Destination.EditProfile) },
         )
     }
 }
@@ -175,12 +205,6 @@ private fun BoardItems(
     onNewBoard: (() -> Unit)?,
     totalProblems: Int,
 ) {
-    Text(
-        stringResource(Res.string.nav_boards_header),
-        style = MaterialTheme.typography.labelMedium,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
-    )
     boards.forEachIndexed { index, board ->
         val destination = Destination.Board(board.id)
         val home = index == 0

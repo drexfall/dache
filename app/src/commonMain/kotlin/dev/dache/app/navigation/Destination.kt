@@ -18,9 +18,13 @@ sealed interface Destination {
         val accountId: String,
     ) : Destination
 
-    data object ManageAccounts : Destination
+    /** The active profile: its name, accounts, boards, alerts and a way to its plugins. */
+    data object EditProfile : Destination
 
-    /** Plugins in use, the registry and sideloading. */
+    /** What applies on this device whatever the profile: links, app lock, recent changes. */
+    data object Preferences : Destination
+
+    /** The active profile's plugins, the registry and sideloading. */
     data object Plugins : Destination
 
     /** One of an account's pages beside its dashboard, such as DNS, named by the provider's page id. */
@@ -131,7 +135,8 @@ val Destination.accountId: String?
             is Destination.AccountSettings -> accountId
             is Destination.Resource -> ref.accountId
             Destination.Home,
-            Destination.ManageAccounts,
+            Destination.EditProfile,
+            Destination.Preferences,
             Destination.Plugins,
             is Destination.Board,
             is Destination.BoardEditor,
@@ -148,7 +153,8 @@ val BackStackSaver: Saver<BackStack, List<String>> =
 private fun Destination.tokens(): List<String> =
     when (this) {
         Destination.Home -> listOf("home")
-        Destination.ManageAccounts -> listOf("accounts")
+        Destination.EditProfile -> listOf("profile")
+        Destination.Preferences -> listOf("preferences")
         Destination.Plugins -> listOf("plugins")
         is Destination.Account -> listOf("account", accountId)
         is Destination.Service -> listOf("service", accountId, pageId)
@@ -166,7 +172,9 @@ private fun decode(tokens: List<String>): BackStack {
             when (rest.removeFirst()) {
                 // "overview" is the page boards replaced; a stack saved before then opens home in its place.
                 "home", "overview" -> Destination.Home
-                "accounts" -> Destination.ManageAccounts
+                // "accounts" was the account management page that Edit profile replaced.
+                "profile", "accounts" -> Destination.EditProfile
+                "preferences" -> Destination.Preferences
                 "plugins" -> Destination.Plugins
                 "account" -> Destination.Account(rest.removeFirst())
                 "service" -> Destination.Service(rest.removeFirst(), rest.removeFirst())

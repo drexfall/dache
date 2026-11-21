@@ -17,6 +17,7 @@ import androidx.compose.material.icons.filled.ArrowDropDown
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -46,6 +47,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.action_cancel
+import dev.dache.app.resources.preferences_title
 import dev.dache.app.resources.profile_accounts
 import dev.dache.app.resources.profile_create
 import dev.dache.app.resources.profile_default
@@ -53,19 +55,18 @@ import dev.dache.app.resources.profile_delete
 import dev.dache.app.resources.profile_delete_body
 import dev.dache.app.resources.profile_delete_empty
 import dev.dache.app.resources.profile_delete_title
+import dev.dache.app.resources.profile_edit
 import dev.dache.app.resources.profile_name_label
 import dev.dache.app.resources.profile_new
 import dev.dache.app.resources.profile_next
 import dev.dache.app.resources.profile_open_menu
-import dev.dache.app.resources.profile_rename
-import dev.dache.app.resources.profile_save
 import dev.dache.app.resources.profile_switcher_description
 import dev.dache.core.model.Profile
 import dev.dache.core.model.Profiles
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What the profile switcher can do. Rename and delete act on the active profile. */
+/** What can be done to profiles. Rename and delete act on the active profile. */
 class ProfileActions(
     val onSwitch: (id: String) -> Unit,
     val onCycle: () -> Unit,
@@ -82,11 +83,12 @@ class ProfileActions(
 @Composable
 fun profileName(profile: Profile): String = profile.name.ifBlank { stringResource(Res.string.profile_default) }
 
-private enum class ProfileDialog { CREATE, RENAME, DELETE }
+private enum class ProfileDialog { CREATE, DELETE }
 
 /**
- * The active profile, at the top of the sidebar. Tapping lists the profiles to switch to and lets the user add,
- * rename or delete one; double-tapping moves straight to the next profile, wrapping around. [accountCount] is how
+ * The active profile, at the foot of the sidebar. Tapping lists the profiles to switch to and lets the user add
+ * or delete one, open Edit profile through [onEditProfile], or open the device's preferences through
+ * [onOpenPreferences]; double-tapping moves straight to the next profile, wrapping around. [accountCount] is how
  * many accounts the active profile has.
  */
 @OptIn(ExperimentalFoundationApi::class)
@@ -96,6 +98,8 @@ fun ProfileSwitcher(
     accountCount: Int,
     actions: ProfileActions,
     modifier: Modifier = Modifier,
+    onEditProfile: () -> Unit = {},
+    onOpenPreferences: () -> Unit = {},
 ) {
     var menuOpen by remember { mutableStateOf(false) }
     var dialog by remember { mutableStateOf<ProfileDialog?>(null) }
@@ -175,14 +179,19 @@ fun ProfileSwitcher(
                 menuOpen = false
                 dialog = ProfileDialog.CREATE
             }
-            MenuAction(stringResource(Res.string.profile_rename), Icons.Filled.Edit) {
+            MenuAction(stringResource(Res.string.profile_edit), Icons.Filled.Edit) {
                 menuOpen = false
-                dialog = ProfileDialog.RENAME
+                onEditProfile()
             }
             // The last profile stays, so there is always somewhere for accounts to live.
             MenuAction(stringResource(Res.string.profile_delete), Icons.Filled.Delete, enabled = canCycle) {
                 menuOpen = false
                 dialog = ProfileDialog.DELETE
+            }
+            HorizontalDivider()
+            MenuAction(stringResource(Res.string.preferences_title), Icons.Filled.Settings) {
+                menuOpen = false
+                onOpenPreferences()
             }
         }
     }
@@ -194,14 +203,6 @@ fun ProfileSwitcher(
                 initial = "",
                 confirmLabel = stringResource(Res.string.profile_create),
                 onConfirm = actions.onCreate,
-                onDismiss = { dialog = null },
-            )
-        ProfileDialog.RENAME ->
-            ProfileNameDialog(
-                title = stringResource(Res.string.profile_rename),
-                initial = active.name,
-                confirmLabel = stringResource(Res.string.profile_save),
-                onConfirm = { actions.onRename(active.id, it) },
                 onDismiss = { dialog = null },
             )
         ProfileDialog.DELETE ->

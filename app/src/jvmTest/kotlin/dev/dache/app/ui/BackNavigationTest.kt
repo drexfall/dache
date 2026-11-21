@@ -48,11 +48,11 @@ class BackNavigationTest {
 
         // Top-level pages stack too, and a page already open is gone back to rather than pushed again.
         rule.onNodeWithText("Manage accounts").performClick()
-        rule.waitUntil(TIMEOUT) { count("Manage accounts") == 2 }
+        rule.waitUntil(TIMEOUT) { count("Edit profile") == 1 }
         rule.onAllNodesWithText("Plugins")[0].performClick()
-        rule.waitUntil(TIMEOUT) { count("Plugins") == 2 }
+        rule.waitUntil(TIMEOUT) { count("Plugin registry") == 1 }
         rule.onAllNodesWithText("Manage accounts")[0].performClick()
-        rule.waitUntil(TIMEOUT) { count("Manage accounts") == 2 }
+        rule.waitUntil(TIMEOUT) { count("Edit profile") == 1 }
         back.request()
         rule.waitUntil(TIMEOUT) { onHome() }
 

@@ -18,7 +18,19 @@
     <string name="profile_open_menu">Show profiles</string>
     <string name="profile_next">Switch to the next profile</string>
     <string name="profile_new">New profile</string>
-    <string name="profile_rename">Rename profile</string>
+    <string name="profile_edit">Edit profile</string>
+    <string name="profile_section_boards">Boards</string>
+    <string name="profile_section_accounts">Accounts</string>
+    <string name="profile_section_alerts">Alerts</string>
+    <string name="profile_plugins_body">Providers this profile can connect to</string>
+    <string name="profile_no_accounts">No accounts in this profile yet.</string>
+    <string name="profile_edit_board">Edit %1$s</string>
+    <string name="profile_delete_board">Delete %1$s</string>
+    <plurals name="profile_board_widgets">
+        <item quantity="one">%1$d widget</item>
+        <item quantity="other">%1$d widgets</item>
+    </plurals>
+    <string name="preferences_title">Preferences</string>
     <string name="profile_delete">Delete profile</string>
     <string name="profile_name_label">Profile name</string>
     <string name="profile_create">Create</string>

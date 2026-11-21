@@ -18,7 +18,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.dache.app.account.AccountScreen
 import dev.dache.app.account.AccountSettingsScreen
-import dev.dache.app.accounts.AccountsScreen
 import dev.dache.app.accounts.AccountsViewModel
 import dev.dache.app.accounts.AddAccountFlow
 import dev.dache.app.accounts.TokenCheckState
@@ -51,6 +50,9 @@ import dev.dache.app.navigation.push
 import dev.dache.app.navigation.sidebarEntry
 import dev.dache.app.plugins.PluginsScreen
 import dev.dache.app.plugins.PluginsViewModel
+import dev.dache.app.preferences.PreferencesScreen
+import dev.dache.app.profiles.EditProfileActions
+import dev.dache.app.profiles.EditProfileScreen
 import dev.dache.app.profiles.ProfilesViewModel
 import dev.dache.app.resource.ResourceScreen
 import dev.dache.app.security.AppLockCard
@@ -71,6 +73,7 @@ import dev.dache.app.ui.layout.FormFactor
 import dev.dache.app.ui.layout.LocalFormFactor
 import dev.dache.app.ui.theme.DacheTheme
 import dev.dache.core.alerts.AlertSettings
+import dev.dache.core.boards.Board
 import dev.dache.core.dashboard.DashboardState
 import dev.dache.core.model.AccountSetting
 import dev.dache.core.model.ActionInfo
@@ -278,6 +281,14 @@ private fun DacheContent(
                         },
                         profiles = profiles,
                         profileActions = profilesViewModel.actions,
+                        onEditProfile = {
+                            open(Destination.EditProfile)
+                            onPicked()
+                        },
+                        onOpenPreferences = {
+                            open(Destination.Preferences)
+                            onPicked()
+                        },
                         boards = boards.orEmpty(),
                         onNewBoard = {
                             boardsViewModel.create {
@@ -288,6 +299,33 @@ private fun DacheContent(
                         },
                     )
                 }
+                val editProfileActions =
+                    object : EditProfileActions {
+                        override fun rename(name: String) = profilesViewModel.rename(profiles.active.id, name)
+
+                        override fun addAccount() = accountsViewModel.startAdding()
+
+                        override fun removeAccount(account: ConnectedAccount) = accountsViewModel.remove(account)
+
+                        override fun moveAccount(
+                            account: ConnectedAccount,
+                            profileId: String,
+                        ) = profilesViewModel.moveAccount(account, profileId)
+
+                        override fun openAccountSettings(account: ConnectedAccount) =
+                            open(Destination.AccountSettings(account.id))
+
+                        override fun openBoard(board: Board) = open(Destination.Board(board.id))
+
+                        override fun editBoard(board: Board) = open(Destination.BoardEditor(board.id))
+
+                        // A new board opens in the editor; closing it comes back here.
+                        override fun newBoard() = boardsViewModel.create { open(Destination.BoardEditor(it.id)) }
+
+                        override fun deleteBoard(board: Board) = boardsViewModel.delete(board.id)
+
+                        override fun openPlugins() = open(Destination.Plugins)
+                    }
                 val page: @Composable (onOpenMenu: (() -> Unit)?) -> Unit = { onOpenMenu ->
                     when (val target = destination) {
                         // Shown for a moment, until the boards load and the first one takes its place.
@@ -343,24 +381,28 @@ private fun DacheContent(
                                 onClose = { stack = stack.pop() },
                             )
                         Destination.Plugins -> PluginsPage(container, onOpenMenu)
-                        Destination.ManageAccounts ->
-                            AccountsScreen(
+                        Destination.EditProfile ->
+                            EditProfileScreen(
+                                profiles = profiles,
                                 accounts = accountsState.accounts,
+                                boards = boards.orEmpty(),
+                                actions = editProfileActions,
                                 isRefreshing = state.isRefreshing,
                                 onRefresh = dashboardViewModel::refresh,
                                 onOpenMenu = onOpenMenu,
-                                onAddAccount = accountsViewModel::startAdding,
-                                onRemove = accountsViewModel::remove,
-                                profiles = profiles,
-                                onMove = profilesViewModel::moveAccount,
-                                onOpenSettings = { open(Destination.AccountSettings(it.id)) },
+                                alertsCard = backgroundCard(container, platform.backgroundChecks),
+                            )
+                        Destination.Preferences ->
+                            PreferencesScreen(
                                 confirmExternalLinks = confirmLinks,
                                 onConfirmExternalLinksChange = container::setConfirmExternalLinks,
+                                isRefreshing = state.isRefreshing,
+                                onRefresh = dashboardViewModel::refresh,
+                                onOpenMenu = onOpenMenu,
                                 securityCard = {
                                     IntegrityNote(platform.signals)
                                     securityCard?.invoke()
                                 },
-                                backgroundCard = backgroundCard(container, platform.backgroundChecks),
                                 writeLog = writeLog,
                             )
                     }

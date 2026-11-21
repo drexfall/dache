@@ -225,7 +225,7 @@ class RenderScreens {
 
         override fun openResource(ref: ResourceRef) = Unit
 
-        override fun openManageAccounts() = Unit
+        override fun openEditProfile() = Unit
     }
 
     private companion object {

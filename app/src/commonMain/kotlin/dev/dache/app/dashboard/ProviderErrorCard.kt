@@ -71,7 +71,7 @@ fun ProviderErrorCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         Button(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
                         if (error is ProviderError.Unauthorized || error is ProviderError.MissingScope) {
-                            OutlinedButton(onClick = navigator::openManageAccounts) {
+                            OutlinedButton(onClick = navigator::openEditProfile) {
                                 Text(stringResource(Res.string.action_fix_token))
                             }
                         } else {
