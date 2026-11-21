@@ -74,7 +74,7 @@ fun WidgetCard(
     val title = widget.displayTitle()
     Box(modifier.fillMaxSize().then(if (onLongPress != null) Modifier.onLongPress(onLongPress) else Modifier)) {
         // Over a board's background: the part behind the card, frosted, then the card as see-through as it asks.
-        if (widget.blur > 0) Frost(widget.blur, CardShape, Modifier.matchParentSize())
+        if (widget.frosted) Frost(CardShape, Modifier.matchParentSize())
         CompositionLocalProvider(LocalCardOpacity provides if (LocalBackdrop.current != null) widget.opacity else 1f) {
             when (value) {
                 is WidgetValue.Series -> SeriesWidget(title, widget, value)

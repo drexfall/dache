@@ -194,13 +194,12 @@ fun BoardBackdrop(
 }
 
 /**
- * The part of the board's background behind this spot, blurred by [blur] dp and clipped to [shape]: a widget
+ * The part of the board's background behind this spot, blurred and clipped to [shape]: a widget
  * card's frosted glass. Nothing without a background. (Android draws blur from Android 12; before that the card
  * is see-through without it.)
  */
 @Composable
 fun Frost(
-    blur: Int,
     shape: Shape,
     modifier: Modifier = Modifier,
 ) {
@@ -217,7 +216,7 @@ fun Frost(
                         constraints.maxWidth,
                         constraints.maxHeight,
                     ) { placeable.place((backdrop.origin - origin).round()) }
-                }.blur(blur.dp),
+                }.blur(FROST_BLUR),
         )
     }
 }
@@ -267,6 +266,8 @@ private fun PresetCanvas(
     }
 }
 
+/** Strong enough to read text over any background, soft enough that its colours still show. */
+private val FROST_BLUR = 24.dp
 private const val CYCLE_MILLIS = 24_000
 private const val MIDDLE = 0.5f
 private const val ORBIT = 0.32f

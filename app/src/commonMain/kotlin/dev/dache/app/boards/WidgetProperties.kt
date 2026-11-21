@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
@@ -22,6 +23,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -31,6 +33,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -40,8 +43,8 @@ import dev.dache.app.resources.board_name_label
 import dev.dache.app.resources.editor_board_section
 import dev.dache.app.resources.editor_nothing_selected
 import dev.dache.app.resources.widget_field_aggregation
-import dev.dache.app.resources.widget_field_blur
 import dev.dache.app.resources.widget_field_chart
+import dev.dache.app.resources.widget_field_frosted
 import dev.dache.app.resources.widget_field_height
 import dev.dache.app.resources.widget_field_opacity
 import dev.dache.app.resources.widget_field_position
@@ -241,14 +244,13 @@ private fun WidgetSection(
     if (overBackground) GlassFields(widget, change)
 }
 
-/** How much of the board's background shows through [widget]'s card, and how blurred; saved once let go. */
+/** How much of the board's background shows through [widget]'s card, saved once let go, and whether it's frosted. */
 @Composable
 private fun GlassFields(
     widget: Widget,
     change: (Widget) -> Unit,
 ) {
     var opacity by remember(widget.id, widget.opacity) { mutableFloatStateOf(widget.opacity) }
-    var blur by remember(widget.id, widget.blur) { mutableFloatStateOf(widget.blur.toFloat()) }
     Field(stringResource(Res.string.widget_field_opacity, (opacity * PERCENT).roundToInt())) {
         Slider(
             value = opacity,
@@ -257,13 +259,20 @@ private fun GlassFields(
             valueRange = Widget.MIN_OPACITY..1f,
         )
     }
-    Field(stringResource(Res.string.widget_field_blur, blur.roundToInt())) {
-        Slider(
-            value = blur,
-            onValueChange = { blur = it },
-            onValueChangeFinished = { change(widget.copy(blur = blur.roundToInt())) },
-            valueRange = 0f..Widget.MAX_BLUR.toFloat(),
+    Row(
+        Modifier.fillMaxWidth().toggleable(
+            value = widget.frosted,
+            role = Role.Switch,
+            onValueChange = { change(widget.copy(frosted = it)) },
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(Res.string.widget_field_frosted),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.labelLarge,
         )
+        Switch(checked = widget.frosted, onCheckedChange = null)
     }
 }
 

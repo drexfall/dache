@@ -13,7 +13,7 @@ import kotlin.uuid.Uuid
 /**
  * What a board shows behind its widgets, sharp: an [image] the user uploaded, still or animated (its id in a
  * [BackgroundStore]), or else one of the app's animated [preset]s. Each widget decides how much of it shows
- * through, and how blurred, with [Widget.opacity] and [Widget.blur].
+ * through, and whether it is frosted, with [Widget.opacity] and [Widget.frosted].
  */
 @Serializable
 data class BoardBackground(

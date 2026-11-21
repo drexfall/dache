@@ -513,7 +513,7 @@
     <string name="widget_taller">Make %1$s taller</string>
     <string name="widget_field_position">Position</string>
     <string name="widget_field_opacity">Opacity: %1$d%%</string>
-    <string name="widget_field_blur">Background blur: %1$d</string>
+    <string name="widget_field_frosted">Frosted background</string>
     <string name="widget_position_earlier">Earlier</string>
     <string name="widget_position_later">Later</string>
     <string name="widget_save">Save</string>

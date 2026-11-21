@@ -60,11 +60,10 @@ class BoardRepositoryTest {
         }
 
     @Test
-    fun aWidgetsOpacityAndBlurStayInRange() {
-        val widget = Widget("w", Datapoint.DEPLOYS, opacity = 0f, blur = 400).normalized()
+    fun aWidgetsOpacityStaysInRange() {
+        val widget = Widget("w", Datapoint.DEPLOYS, opacity = 0f).normalized()
 
         assertEquals(Widget.MIN_OPACITY, widget.opacity, "a card never disappears entirely")
-        assertEquals(Widget.MAX_BLUR, widget.blur)
         assertEquals(1f, Widget("w", Datapoint.DEPLOYS).opacity, "widgets saved before stay opaque")
     }
 
