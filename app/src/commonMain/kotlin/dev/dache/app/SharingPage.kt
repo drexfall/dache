@@ -1,11 +1,14 @@
 package dev.dache.app
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import dev.dache.app.navigation.Destination
 import dev.dache.app.resources.Res
@@ -16,21 +19,28 @@ import dev.dache.app.resources.share_save_failed
 import dev.dache.app.resources.share_saved
 import dev.dache.app.resources.share_unreadable
 import dev.dache.app.sharing.ImportResult
+import dev.dache.app.sharing.NEARBY_PREFIX
+import dev.dache.app.sharing.NearbyCard
+import dev.dache.app.sharing.NearbyOffer
 import dev.dache.app.sharing.ProfileConfigCodec
 import dev.dache.app.sharing.SharedAccount
 import dev.dache.app.sharing.SharingActions
 import dev.dache.app.sharing.SharingScreen
+import dev.dache.app.sharing.offerNearby
+import dev.dache.app.sharing.receiveNearby
 import dev.dache.app.sharing.rememberQrScanner
 import dev.dache.app.sharing.rememberSetupFileOpener
 import dev.dache.app.sharing.rememberSetupFileSaver
 import dev.dache.app.ui.components.rememberTextCopier
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
 /**
  * The sharing page for the active profile. Its QR code and copied text leave out uploaded backgrounds, to stay
- * small; a saved file keeps them. Neither carries a token. [onConnect] opens the add-account form for an
- * imported account that needs its token; [open] goes to other pages.
+ * small; a saved file keeps them. Neither carries a token: only a nearby transfer can, when asked to.
+ * [onConnect] opens the add-account form for an imported account that needs its token; [open] goes to other pages.
  */
 @Composable
 internal fun SharingPage(
@@ -43,6 +53,12 @@ internal fun SharingPage(
     val scope = rememberCoroutineScope()
     val copier = rememberTextCopier()
     var message by remember { mutableStateOf<String?>(null) }
+    var includeTokens by remember { mutableStateOf(false) }
+    var offer by remember { mutableStateOf<NearbyOffer?>(null) }
+    val offerState = offer?.state?.collectAsState()
+    // Leaving the page ends any offer still waiting.
+    val currentOffer by rememberUpdatedState(offer)
+    DisposableEffect(Unit) { onDispose { currentOffer?.stop() } }
     var result by remember { mutableStateOf<ImportResult?>(null) }
     // Made again after an import, which switches to the new profile.
     val qrText by produceState<String?>(null, result) {
@@ -57,13 +73,13 @@ internal fun SharingPage(
             }
             val trimmed = text.trim()
             val parsed =
-                if (trimmed.startsWith(
-                        "{",
-                    )
-                ) {
-                    ProfileConfigCodec.fromJson(trimmed)
-                } else {
-                    ProfileConfigCodec.fromText(trimmed)
+                when {
+                    trimmed.startsWith(NEARBY_PREFIX) ->
+                        receiveNearby(
+                            trimmed,
+                        ).mapCatching { ProfileConfigCodec.fromText(it.decodeToString()).getOrThrow() }
+                    trimmed.startsWith("{") -> ProfileConfigCodec.fromJson(trimmed)
+                    else -> ProfileConfigCodec.fromText(trimmed)
                 }
             parsed.fold(
                 onSuccess = {
@@ -90,6 +106,26 @@ internal fun SharingPage(
         message = message,
         result = result,
         onOpenMenu = onOpenMenu,
+        nearby = {
+            NearbyCard(
+                link = offer?.link,
+                state = offerState?.value,
+                includeTokens = includeTokens,
+                onIncludeTokens = { includeTokens = it },
+                onStart = {
+                    scope.launch {
+                        offer?.stop()
+                        val payload = ProfileConfigCodec.toText(sharing.export(includeTokens)).encodeToByteArray()
+                        offer =
+                            withContext(Dispatchers.Default) { offerNearby(payload, container.scope) }
+                                .onFailure { message = it.message }
+                                .getOrNull()
+                    }
+                },
+                onStop = { offer?.stop() },
+                onCopyLink = { offer?.link?.let(copier::copy) },
+            )
+        },
         actions =
             object : SharingActions {
                 override fun saveFile() {

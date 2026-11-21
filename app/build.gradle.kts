@@ -34,6 +34,13 @@ kotlin {
     }
 
     sourceSets {
+        // What desktop and Android share as JVMs: sockets, crypto, zip, ZXing.
+        val jvmCommonMain by creating {
+            dependsOn(commonMain.get())
+            dependencies { implementation(libs.zxing.core) }
+        }
+        jvmMain.get().dependsOn(jvmCommonMain)
+        androidMain.get().dependsOn(jvmCommonMain)
         commonMain.dependencies {
             api(projects.core)
             api(projects.pluginRegistry)
@@ -54,7 +61,6 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
-            implementation(libs.zxing.core)
             // Scans QR codes through Google Play services, without the app asking for the camera.
             implementation(libs.play.services.code.scanner)
         }
@@ -66,7 +72,6 @@ kotlin {
         }
         jvmMain.dependencies {
             implementation(compose.desktop.currentOs)
-            implementation(libs.zxing.core)
             implementation(libs.kotlinx.coroutines.swing)
         }
     }

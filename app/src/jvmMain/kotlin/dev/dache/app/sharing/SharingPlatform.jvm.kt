@@ -8,27 +8,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import com.google.zxing.BinaryBitmap
 import com.google.zxing.DecodeHintType
-import com.google.zxing.EncodeHintType
 import com.google.zxing.RGBLuminanceSource
-import com.google.zxing.WriterException
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeReader
-import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
-import com.google.zxing.qrcode.encoder.Encoder
 import java.awt.FileDialog
 import java.awt.Frame
 import java.io.File
 import java.io.IOException
 import javax.imageio.ImageIO
-
-actual fun qrCodeOf(text: String): QrCode? =
-    try {
-        val matrix = Encoder.encode(text, ErrorCorrectionLevel.L, mapOf(EncodeHintType.MARGIN to 0)).matrix
-        val size = matrix.width
-        QrCode(size, BooleanArray(size * size) { matrix.get(it % size, it / size).toInt() == 1 })
-    } catch (e: WriterException) {
-        null
-    }
 
 @Composable
 actual fun rememberSetupFileOpener(onOpened: (String?) -> Unit): () -> Unit {
