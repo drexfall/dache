@@ -22,7 +22,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -261,11 +260,10 @@ private fun ChartGlyph(
                 val heights = GLYPH_BARS
                 val bar = w / (heights.size * 2f)
                 heights.forEachIndexed { i, f ->
-                    drawRoundRect(
+                    drawRect(
                         colors.accent,
                         topLeft = Offset(i * bar * 2 + bar / 2, h * (1 - f)),
                         size = Size(bar, h * f),
-                        cornerRadius = CornerRadius(1.5.dp.toPx()),
                     )
                 }
             }
@@ -296,11 +294,10 @@ private fun ChartGlyph(
                 val cell = (w - gap * (cells - 1)) / cells
                 for (row in 0..1) {
                     for (i in 0 until cells) {
-                        drawRoundRect(
+                        drawRect(
                             if (row == 0 && i == GLYPH_STRIP_DOWN_DAY) colors.critical else colors.quiet,
                             topLeft = Offset(i * (cell + gap), row * h / 2),
                             size = Size(cell, h / 2 - gap),
-                            cornerRadius = CornerRadius(1.5.dp.toPx()),
                         )
                     }
                 }
