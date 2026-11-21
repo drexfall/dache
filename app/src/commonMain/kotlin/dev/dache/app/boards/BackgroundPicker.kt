@@ -16,12 +16,10 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -33,8 +31,6 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
-import dev.dache.app.resources.background_blur
-import dev.dache.app.resources.background_card_opacity
 import dev.dache.app.resources.background_dialog
 import dev.dache.app.resources.background_none
 import dev.dache.app.resources.background_not_image
@@ -46,11 +42,10 @@ import dev.dache.core.boards.BoardBackground
 import dev.dache.core.model.IconFormat
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 /**
  * A board's background: none, one of [BackgroundPresets] (each previewed as it moves), the uploaded image, or an
- * upload. With one chosen, sliders set its blur and how see-through the widget cards are; they save when let go.
+ * upload. How much of it each widget shows, and how blurred, is that widget's own setting.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -107,37 +102,7 @@ fun BackgroundPicker(
                 color = MaterialTheme.colorScheme.error,
             )
         }
-        if (background != null) {
-            Sliders(background, onChange)
-        }
     }
-}
-
-/** Blur and card opacity; each shows its value while dragged and saves once let go. */
-@Composable
-private fun Sliders(
-    background: BoardBackground,
-    onChange: (BoardBackground) -> Unit,
-) {
-    var blur by remember(background.blur) { mutableFloatStateOf(background.blur.toFloat()) }
-    var opacity by remember(background.cardOpacity) { mutableFloatStateOf(background.cardOpacity) }
-    Text(stringResource(Res.string.background_blur, blur.roundToInt()), style = MaterialTheme.typography.bodyMedium)
-    Slider(
-        value = blur,
-        onValueChange = { blur = it },
-        onValueChangeFinished = { onChange(background.copy(blur = blur.roundToInt())) },
-        valueRange = 0f..BoardBackground.MAX_BLUR.toFloat(),
-    )
-    Text(
-        stringResource(Res.string.background_card_opacity, (opacity * PERCENT).roundToInt()),
-        style = MaterialTheme.typography.bodyMedium,
-    )
-    Slider(
-        value = opacity,
-        onValueChange = { opacity = it },
-        onValueChangeFinished = { onChange(background.copy(cardOpacity = opacity)) },
-        valueRange = BoardBackground.MIN_CARD_OPACITY..1f,
-    )
 }
 
 /** A choice in the picker, or with [selected] null a button beside them. */
@@ -177,4 +142,3 @@ private val BACKGROUND_FORMATS = setOf(IconFormat.PNG, IconFormat.JPEG, IconForm
 
 private val TILE_WIDTH = 64.dp
 private val TILE_HEIGHT = 44.dp
-private const val PERCENT = 100

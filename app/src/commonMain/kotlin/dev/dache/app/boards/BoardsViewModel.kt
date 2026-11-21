@@ -77,7 +77,7 @@ class BoardsViewModel(
             override fun newWidgetId(): String = this@BoardsViewModel.newWidgetId()
 
             override fun setBackground(background: BoardBackground?) =
-                change(boardId) { it.copy(background = background?.normalized()) }
+                change(boardId) { it.copy(background = background) }
 
             override fun uploadBackground(bytes: ByteArray) {
                 viewModelScope.launch { repository.setBackgroundImage(boardId, bytes) }

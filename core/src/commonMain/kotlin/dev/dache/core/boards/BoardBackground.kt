@@ -11,25 +11,16 @@ import kotlin.uuid.ExperimentalUuidApi
 import kotlin.uuid.Uuid
 
 /**
- * What a board shows behind its widgets: an [image] the user uploaded, still or animated (its id in a
- * [BackgroundStore]), or else one of the app's animated [preset]s. [blur] softens it, in dp; [cardOpacity] lets it
- * show through the widget cards, from fully opaque at 1.
+ * What a board shows behind its widgets, sharp: an [image] the user uploaded, still or animated (its id in a
+ * [BackgroundStore]), or else one of the app's animated [preset]s. Each widget decides how much of it shows
+ * through, and how blurred, with [Widget.opacity] and [Widget.blur].
  */
 @Serializable
 data class BoardBackground(
     val image: String? = null,
     val preset: String? = null,
-    val blur: Int = 0,
-    val cardOpacity: Float = 1f,
 ) {
-    /** Within the ranges the editor offers, whatever was stored. */
-    fun normalized(): BoardBackground =
-        copy(blur = blur.coerceIn(0, MAX_BLUR), cardOpacity = cardOpacity.coerceIn(MIN_CARD_OPACITY, 1f))
-
     companion object {
-        const val MAX_BLUR = 40
-        const val MIN_CARD_OPACITY = 0.2f
-
         /** The largest image kept; animations are kept as uploaded, so this bounds them too. */
         const val MAX_IMAGE_BYTES = 12 * 1024 * 1024
     }

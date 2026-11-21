@@ -19,6 +19,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
@@ -72,11 +73,15 @@ fun WidgetCard(
 ) {
     val title = widget.displayTitle()
     Box(modifier.fillMaxSize().then(if (onLongPress != null) Modifier.onLongPress(onLongPress) else Modifier)) {
-        when (value) {
-            is WidgetValue.Series -> SeriesWidget(title, widget, value)
-            is WidgetValue.Stat -> StatWidget(title, widget, value)
-            is WidgetValue.Items -> ItemsWidget(title, value)
-            is WidgetValue.Strips -> StripsWidget(title, widget, value)
+        // Over a board's background: the part behind the card, frosted, then the card as see-through as it asks.
+        if (widget.blur > 0) Frost(widget.blur, CardShape, Modifier.matchParentSize())
+        CompositionLocalProvider(LocalCardOpacity provides if (LocalBackdrop.current != null) widget.opacity else 1f) {
+            when (value) {
+                is WidgetValue.Series -> SeriesWidget(title, widget, value)
+                is WidgetValue.Stat -> StatWidget(title, widget, value)
+                is WidgetValue.Items -> ItemsWidget(title, value)
+                is WidgetValue.Strips -> StripsWidget(title, widget, value)
+            }
         }
     }
 }
@@ -301,3 +306,6 @@ private fun Modifier.onLongPress(action: () -> Unit): Modifier =
 private val CHART_CHROME = 108.dp
 private val MIN_PLOT_HEIGHT = 40.dp
 internal const val MAX_ITEMS = 8
+
+/** The shape of a widget card, which its frost is clipped to. */
+private val CardShape = RoundedCornerShape(12.dp)

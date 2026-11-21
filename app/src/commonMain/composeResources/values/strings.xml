@@ -454,8 +454,6 @@
     <string name="background_dialog">Choose a background</string>
     <string name="background_too_large">Couldn’t read that file. Choose an image or animation up to 12 MB.</string>
     <string name="background_not_image">That file isn’t an image the app can use. Try a PNG, JPEG, GIF or WebP.</string>
-    <string name="background_blur">Blur: %1$d</string>
-    <string name="background_card_opacity">Widget opacity: %1$d%%</string>
     <string name="background_preset_aurora">Aurora</string>
     <string name="background_preset_sunset">Sunset</string>
     <string name="background_preset_ocean">Ocean</string>
@@ -514,6 +512,8 @@
     <string name="widget_shorter">Make %1$s shorter</string>
     <string name="widget_taller">Make %1$s taller</string>
     <string name="widget_field_position">Position</string>
+    <string name="widget_field_opacity">Opacity: %1$d%%</string>
+    <string name="widget_field_blur">Background blur: %1$d</string>
     <string name="widget_position_earlier">Earlier</string>
     <string name="widget_position_later">Later</string>
     <string name="widget_save">Save</string>

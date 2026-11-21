@@ -22,7 +22,6 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.remember
@@ -112,8 +111,7 @@ fun EditorCanvas(
         },
     ) {
         // The board's own background, so what the editor shows is what the board will.
-        background?.let { BoardBackgroundLayer(it) }
-        CompositionLocalProvider(LocalCardOpacity provides (background?.cardOpacity ?: 1f)) {
+        BoardBackdrop(background) {
             val available = maxWidth - CANVAS_PADDING * 2
             val gridWidth = maxOf(available, MIN_GRID_WIDTH)
             val metrics = remember(gridWidth, density) { GridMetrics.of(gridWidth, Widget.MAX_SPAN, density) }

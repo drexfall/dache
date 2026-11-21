@@ -44,12 +44,11 @@ class BoardRepositoryTest {
         testScope.runTest {
             val boards = repository()
             val ops = boards.create("Ops")
-            boards.update(ops.id) { it.copy(background = BoardBackground(preset = "aurora", blur = 8)) }
+            boards.update(ops.id) { it.copy(background = BoardBackground(preset = "aurora")) }
 
             boards.setBackgroundImage(ops.id, byteArrayOf(1, 2, 3))
             val first = assertNotNull(boards.board(ops.id)?.background)
             assertEquals(null, first.preset, "an image takes the preset's place")
-            assertEquals(8, first.blur, "and keeps the blur")
             assertContentEquals(byteArrayOf(1, 2, 3), backgrounds.load(first.image!!))
 
             boards.setBackgroundImage(ops.id, byteArrayOf(4))
@@ -59,6 +58,15 @@ class BoardRepositoryTest {
             boards.delete(ops.id)
             assertEquals(emptyList(), fileSystem.list(backgroundDir), "a deleted board's image goes with it")
         }
+
+    @Test
+    fun aWidgetsOpacityAndBlurStayInRange() {
+        val widget = Widget("w", Datapoint.DEPLOYS, opacity = 0f, blur = 400).normalized()
+
+        assertEquals(Widget.MIN_OPACITY, widget.opacity, "a card never disappears entirely")
+        assertEquals(Widget.MAX_BLUR, widget.blur)
+        assertEquals(1f, Widget("w", Datapoint.DEPLOYS).opacity, "widgets saved before stay opaque")
+    }
 
     @Test
     fun theImageStoreOnlyReadsIdsItMade() =

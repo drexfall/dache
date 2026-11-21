@@ -21,9 +21,11 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,8 +40,10 @@ import dev.dache.app.resources.board_name_label
 import dev.dache.app.resources.editor_board_section
 import dev.dache.app.resources.editor_nothing_selected
 import dev.dache.app.resources.widget_field_aggregation
+import dev.dache.app.resources.widget_field_blur
 import dev.dache.app.resources.widget_field_chart
 import dev.dache.app.resources.widget_field_height
+import dev.dache.app.resources.widget_field_opacity
 import dev.dache.app.resources.widget_field_position
 import dev.dache.app.resources.widget_field_range
 import dev.dache.app.resources.widget_field_scope
@@ -70,6 +74,7 @@ import dev.dache.core.boards.WidgetChart
 import dev.dache.core.boards.WidgetScope
 import dev.dache.core.dashboard.DashboardState
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /**
  * The selected widget's settings, each a row of choices rather than a menu, so every option is in view. With
@@ -91,7 +96,7 @@ fun WidgetProperties(
         if (widget == null) {
             BoardSection(board, actions)
         } else {
-            WidgetSection(widget, state, dashboard)
+            WidgetSection(widget, state, dashboard, overBackground = board.background != null)
         }
     }
 }
@@ -129,6 +134,7 @@ private fun WidgetSection(
     widget: Widget,
     state: BoardEditorState,
     dashboard: DashboardState,
+    overBackground: Boolean,
 ) {
     val title = widget.displayTitle()
     val change = { next: Widget -> state.update(next) }
@@ -232,7 +238,36 @@ private fun WidgetSection(
             }
         }
     }
+    if (overBackground) GlassFields(widget, change)
 }
+
+/** How much of the board's background shows through [widget]'s card, and how blurred; saved once let go. */
+@Composable
+private fun GlassFields(
+    widget: Widget,
+    change: (Widget) -> Unit,
+) {
+    var opacity by remember(widget.id, widget.opacity) { mutableFloatStateOf(widget.opacity) }
+    var blur by remember(widget.id, widget.blur) { mutableFloatStateOf(widget.blur.toFloat()) }
+    Field(stringResource(Res.string.widget_field_opacity, (opacity * PERCENT).roundToInt())) {
+        Slider(
+            value = opacity,
+            onValueChange = { opacity = it },
+            onValueChangeFinished = { change(widget.copy(opacity = opacity)) },
+            valueRange = Widget.MIN_OPACITY..1f,
+        )
+    }
+    Field(stringResource(Res.string.widget_field_blur, blur.roundToInt())) {
+        Slider(
+            value = blur,
+            onValueChange = { blur = it },
+            onValueChangeFinished = { change(widget.copy(blur = blur.roundToInt())) },
+            valueRange = 0f..Widget.MAX_BLUR.toFloat(),
+        )
+    }
+}
+
+private const val PERCENT = 100
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable

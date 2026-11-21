@@ -81,7 +81,7 @@ class BoardRepository(
     private val all =
         MutableStateFlow(
             store.load().map {
-                it.copy(widgets = it.widgets.map(Widget::normalized), background = it.background?.normalized())
+                it.copy(widgets = it.widgets.map(Widget::normalized))
             },
         )
     private val lock = Mutex()

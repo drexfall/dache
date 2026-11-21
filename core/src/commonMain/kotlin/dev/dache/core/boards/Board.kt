@@ -47,7 +47,8 @@ data class Board(
  * One tile on a [Board]: [datapoint] over the last [days] days for the accounts in [scope], drawn as [chart].
  * A blank [title] shows the datapoint's own name. [aggregation] turns a series into one number for a stat; null
  * uses the datapoint's default. [height] is in grid rows; null uses the chart's default, so boards saved before
- * widgets had a height keep their look.
+ * widgets had a height keep their look. Over a board's background, [opacity] lets it show through the card and
+ * [blur] (in dp) frosts the part behind the card; the background itself stays sharp.
  */
 @Serializable
 data class Widget(
@@ -60,6 +61,8 @@ data class Widget(
     val days: Int = DEFAULT_DAYS,
     val span: Int = 1,
     val height: Int? = null,
+    val opacity: Float = 1f,
+    val blur: Int = 0,
 ) {
     val effectiveAggregation: Aggregation get() = aggregation ?: datapoint.defaultAggregation
 
@@ -74,6 +77,8 @@ data class Widget(
             days = days.takeIf { it in DAY_RANGES } ?: DEFAULT_DAYS,
             span = span.coerceIn(1, MAX_SPAN),
             height = height?.coerceIn(1, MAX_HEIGHT),
+            opacity = opacity.coerceIn(MIN_OPACITY, 1f),
+            blur = blur.coerceIn(0, MAX_BLUR),
         )
 
     companion object {
@@ -82,6 +87,8 @@ data class Widget(
         const val DEFAULT_DAYS = 14
         const val MAX_TITLE_LENGTH = 60
         val DAY_RANGES = listOf(7, 14, 30, 90)
+        const val MIN_OPACITY = 0.2f
+        const val MAX_BLUR = 40
     }
 }
 
