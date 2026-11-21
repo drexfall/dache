@@ -17,9 +17,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,6 +59,8 @@ import dev.dache.app.resources.widget_shorter
 import dev.dache.app.resources.widget_taller
 import dev.dache.app.resources.widget_wider
 import dev.dache.app.resources.widget_width_columns
+import dev.dache.app.ui.components.DacheIconButton
+import dev.dache.app.ui.components.DacheOutlinedButton
 import dev.dache.app.ui.theme.LocalChartColors
 import dev.dache.core.boards.Aggregation
 import dev.dache.core.boards.Board
@@ -143,7 +143,7 @@ private fun WidgetSection(
                 )
             }
         }
-        IconButton(onClick = { state.remove(widget.id) }) {
+        DacheIconButton(onClick = { state.remove(widget.id) }) {
             Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.widget_remove, title))
         }
     }
@@ -213,7 +213,7 @@ private fun WidgetSection(
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             val earlier = stringResource(Res.string.widget_move_earlier, title)
             val later = stringResource(Res.string.widget_move_later, title)
-            OutlinedButton(
+            DacheOutlinedButton(
                 onClick = { state.move(widget.id, -1) },
                 enabled = index > 0,
                 modifier = Modifier.semantics { contentDescription = earlier },
@@ -221,7 +221,7 @@ private fun WidgetSection(
                 Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
                 Text(stringResource(Res.string.widget_position_earlier))
             }
-            OutlinedButton(
+            DacheOutlinedButton(
                 onClick = { state.move(widget.id, 1) },
                 enabled = index < state.widgets.lastIndex,
                 modifier = Modifier.semantics { contentDescription = later },
@@ -258,7 +258,7 @@ private fun Stepper(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        IconButton(
+        DacheIconButton(
             onClick = { less.second?.invoke() },
             enabled = less.second != null,
             modifier = Modifier.semantics { contentDescription = less.first },
@@ -269,7 +269,7 @@ private fun Stepper(
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
         )
-        IconButton(
+        DacheIconButton(
             onClick = { more.second?.invoke() },
             enabled = more.second != null,
             modifier = Modifier.semantics { contentDescription = more.first },

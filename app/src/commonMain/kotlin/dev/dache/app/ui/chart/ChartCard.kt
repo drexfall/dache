@@ -14,7 +14,6 @@ import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.chart_show_chart
 import dev.dache.app.resources.chart_show_table
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.components.ExpandableBody
 import dev.dache.app.ui.components.ExpandableHeader
 import dev.dache.app.ui.components.Paged
@@ -93,7 +93,7 @@ fun ChartCard(
                     }
                 }
                 if (expanded) {
-                    TextButton(onClick = { showTable = !showTable }) {
+                    DacheTextButton(onClick = { showTable = !showTable }) {
                         Text(
                             stringResource(if (showTable) Res.string.chart_show_chart else Res.string.chart_show_table),
                         )

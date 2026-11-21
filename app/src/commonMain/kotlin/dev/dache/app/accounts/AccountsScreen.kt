@@ -16,11 +16,9 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExtendedFloatingActionButton
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,6 +44,8 @@ import dev.dache.app.resources.profile_move_description
 import dev.dache.app.resources.remove_account_body
 import dev.dache.app.resources.remove_account_description
 import dev.dache.app.resources.remove_account_title
+import dev.dache.app.ui.components.DacheIconButton
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.components.EmptyState
 import dev.dache.app.ui.components.OpenInNewIcon
 import dev.dache.app.ui.components.Paged
@@ -91,7 +91,11 @@ fun AccountsScreen(
         onOpenMenu = onOpenMenu,
         // Phones get a thumb-reachable FAB; desktop keeps the action in the toolbar.
         actions = {
-            if (!compact) TextButton(onClick = onAddAccount) { Text(stringResource(Res.string.action_add_account)) }
+            if (!compact) {
+                DacheTextButton(
+                    onClick = onAddAccount,
+                ) { Text(stringResource(Res.string.action_add_account)) }
+            }
         },
         floatingActionButton = {
             if (compact) {
@@ -141,13 +145,13 @@ fun AccountsScreen(
             title = { Text(stringResource(Res.string.remove_account_title, account.displayName)) },
             text = { Text(stringResource(Res.string.remove_account_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                DacheTextButton(onClick = {
                     onRemove(account)
                     pendingRemoval = null
                 }) { Text(stringResource(Res.string.action_remove)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingRemoval = null }) { Text(stringResource(Res.string.action_cancel)) }
+                DacheTextButton(onClick = { pendingRemoval = null }) { Text(stringResource(Res.string.action_cancel)) }
             },
         )
     }
@@ -158,7 +162,7 @@ private fun RemoveButton(
     account: ConnectedAccount,
     onClick: () -> Unit,
 ) {
-    IconButton(onClick = onClick) {
+    DacheIconButton(onClick = onClick) {
         Icon(
             Icons.Filled.Delete,
             contentDescription = stringResource(Res.string.remove_account_description, account.displayName),
@@ -175,7 +179,7 @@ private fun MoveButton(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
+        DacheIconButton(onClick = { open = true }) {
             Icon(
                 Icons.Filled.Person,
                 contentDescription = stringResource(Res.string.profile_move_description, account.displayName),

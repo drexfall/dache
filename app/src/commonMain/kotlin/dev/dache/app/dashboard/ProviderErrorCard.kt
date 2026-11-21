@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -27,6 +25,8 @@ import dev.dache.app.resources.error_help_unauthorized
 import dev.dache.app.resources.error_help_unknown
 import dev.dache.app.resources.link_go_to_account
 import dev.dache.app.resources.provider_error
+import dev.dache.app.ui.components.DacheButton
+import dev.dache.app.ui.components.DacheOutlinedButton
 import dev.dache.app.ui.components.ExpandableBody
 import dev.dache.app.ui.components.ExpandableHeader
 import dev.dache.app.ui.components.errorMessage
@@ -69,13 +69,13 @@ fun ProviderErrorCard(
                         style = MaterialTheme.typography.bodySmall,
                     )
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Button(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
+                        DacheButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
                         if (error is ProviderError.Unauthorized || error is ProviderError.MissingScope) {
-                            OutlinedButton(onClick = navigator::openManageAccounts) {
+                            DacheOutlinedButton(onClick = navigator::openManageAccounts) {
                                 Text(stringResource(Res.string.action_fix_token))
                             }
                         } else {
-                            OutlinedButton(onClick = { navigator.openAccount(result.account.id) }) {
+                            DacheOutlinedButton(onClick = { navigator.openAccount(result.account.id) }) {
                                 Text(
                                     stringResource(
                                         Res.string.link_go_to_account,

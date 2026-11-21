@@ -13,13 +13,11 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -57,6 +55,8 @@ import dev.dache.app.resources.consent_unverified_body
 import dev.dache.app.resources.consent_update_title
 import dev.dache.app.resources.consent_verified
 import dev.dache.app.resources.consent_verified_body
+import dev.dache.app.ui.components.DacheButton
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.theme.LocalStatusColors
 import dev.dache.plugin.registry.PendingInstall
 import dev.dache.plugin.registry.describe
@@ -142,11 +142,11 @@ fun ConsentDialog(
             }
         },
         confirmButton = {
-            Button(onClick = onConfirm, enabled = trusted && handOver) {
+            DacheButton(onClick = onConfirm, enabled = trusted && handOver) {
                 Text(stringResource(if (update) Res.string.action_update else Res.string.action_install))
             }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        dismissButton = { DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 

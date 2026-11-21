@@ -14,7 +14,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
@@ -24,7 +23,6 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +44,8 @@ import dev.dache.app.resources.action_review_request
 import dev.dache.app.resources.action_review_title
 import dev.dache.app.resources.action_run
 import dev.dache.app.resources.action_type_to_confirm
+import dev.dache.app.ui.components.DacheButton
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.components.errorMessage
 import dev.dache.app.ui.theme.LocalStatusColors
 import dev.dache.core.model.ActionInput
@@ -79,12 +79,12 @@ fun ActionDialog(
                     }
                 },
                 confirmButton = {
-                    Button(onClick = viewModel::review, enabled = !step.loading) {
+                    DacheButton(onClick = viewModel::review, enabled = !step.loading) {
                         Text(stringResource(Res.string.action_continue))
                     }
                 },
                 dismissButton = {
-                    TextButton(
+                    DacheTextButton(
                         onClick = viewModel::dismiss,
                     ) { Text(stringResource(Res.string.action_cancel)) }
                 },
@@ -103,7 +103,7 @@ fun ActionDialog(
                 title = { Text(title) },
                 text = { Text(stringResource(Res.string.action_done_body)) },
                 confirmButton = {
-                    TextButton(
+                    DacheTextButton(
                         onClick = viewModel::dismiss,
                     ) { Text(stringResource(Res.string.action_close)) }
                 },
@@ -174,7 +174,7 @@ private fun ReviewDialog(
             }
         },
         confirmButton = {
-            Button(
+            DacheButton(
                 onClick = viewModel::confirm,
                 enabled = viewModel.canRun(step),
                 colors =
@@ -188,11 +188,11 @@ private fun ReviewDialog(
         dismissButton = {
             Row {
                 if (step.action.inputs.isNotEmpty()) {
-                    TextButton(onClick = viewModel::edit, enabled = !step.running) {
+                    DacheTextButton(onClick = viewModel::edit, enabled = !step.running) {
                         Text(stringResource(Res.string.action_back))
                     }
                 }
-                TextButton(onClick = viewModel::dismiss, enabled = !step.running) {
+                DacheTextButton(onClick = viewModel::dismiss, enabled = !step.running) {
                     Text(stringResource(Res.string.action_cancel))
                 }
             }

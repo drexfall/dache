@@ -15,7 +15,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
@@ -30,6 +29,7 @@ import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.action_open_navigation
 import dev.dache.app.resources.action_refresh
+import dev.dache.app.ui.components.DacheIconButton
 import dev.dache.app.ui.components.UpdatedChip
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
@@ -79,7 +79,7 @@ fun PageScaffold(
                     },
                     navigationIcon = {
                         if (onOpenMenu != null) {
-                            IconButton(onClick = onOpenMenu) {
+                            DacheIconButton(onClick = onOpenMenu) {
                                 Icon(
                                     Icons.Filled.Menu,
                                     contentDescription = stringResource(Res.string.action_open_navigation),
@@ -90,7 +90,7 @@ fun PageScaffold(
                     actions = {
                         actions()
                         UpdatedChip(lastUpdated)
-                        IconButton(onClick = onRefresh) {
+                        DacheIconButton(onClick = onRefresh) {
                             Icon(Icons.Filled.Refresh, contentDescription = stringResource(Res.string.action_refresh))
                         }
                     },
