@@ -20,10 +20,17 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.dache.app.boards.BoardIconImage
@@ -40,10 +47,13 @@ import dev.dache.app.resources.nav_no_accounts
 import dev.dache.app.resources.nav_problems
 import dev.dache.app.resources.nav_refresh_failed
 import dev.dache.app.resources.open_in
+import dev.dache.app.resources.state_collapsed
+import dev.dache.app.resources.state_expanded
 import dev.dache.app.service.pageTitle
 import dev.dache.app.service.problemsOn
 import dev.dache.app.ui.components.ContextMenuArea
 import dev.dache.app.ui.components.ContextMenuItem
+import dev.dache.app.ui.components.ExpandableBody
 import dev.dache.app.ui.components.LocalLinkOpener
 import dev.dache.app.ui.components.OpenInNewIcon
 import dev.dache.core.boards.Board
@@ -142,13 +152,20 @@ private fun AccountItems(
             modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
         )
     }
+    // The open account's pages show under it until it's clicked again; moving to another account shows its own.
+    var folded by rememberSaveable { mutableStateOf<String?>(null) }
+    LaunchedEffect(current.accountId) { folded = null }
     val now = Clock.System.now()
     state.accounts.forEach { account ->
+        val open = current.accountId == account.id
+        val expanded = open && folded != account.id
+        val stateText =
+            if (open) stringResource(if (expanded) Res.string.state_expanded else Res.string.state_collapsed) else null
         val result = state.results.firstOrNull { it.account.id == account.id }
         val problems = result?.snapshot?.let { DashboardSummary.from(listOf(it), now).problemCount } ?: 0
         ContextMenuArea(accountMenu(account, onSelect)) { menuActions ->
             NavigationDrawerItem(
-                modifier = menuActions,
+                modifier = menuActions.semantics { stateText?.let { stateDescription = it } },
                 label = {
                     Column {
                         Text(account.providerId.displayName, maxLines = 1)
@@ -163,7 +180,13 @@ private fun AccountItems(
                 },
                 icon = { ProviderAvatar(account.providerId, accountId = account.id) },
                 selected = current == Destination.Account(account.id),
-                onClick = { onSelect(Destination.Account(account.id)) },
+                onClick = {
+                    when {
+                        expanded -> folded = account.id
+                        open -> folded = null
+                        else -> onSelect(Destination.Account(account.id))
+                    }
+                },
                 badge = {
                     if (result?.error != null) {
                         Icon(
@@ -178,8 +201,20 @@ private fun AccountItems(
             )
         }
         // The open account's pages, so moving between them is one tap.
-        if (current.accountId == account.id) {
-            ServicePageItems(account.id, state.pages(account.providerId), result?.snapshot, current, onSelect)
+        if (open) {
+            Column {
+                ExpandableBody(expanded) {
+                    Column {
+                        ServicePageItems(
+                            account.id,
+                            state.pages(account.providerId),
+                            result?.snapshot,
+                            current,
+                            onSelect,
+                        )
+                    }
+                }
+            }
         }
     }
 }
