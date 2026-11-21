@@ -27,6 +27,11 @@ sealed interface Destination {
     /** The active profile's plugins, the registry and sideloading. */
     data object Plugins : Destination
 
+    /** Whether plugin [pluginId] is on for the active profile, and which of its services it shows. */
+    data class PluginSettings(
+        val pluginId: String,
+    ) : Destination
+
     /** One of an account's pages beside its dashboard, such as DNS, named by the provider's page id. */
     data class Service(
         val accountId: String,
@@ -138,6 +143,7 @@ val Destination.accountId: String?
             Destination.EditProfile,
             Destination.Preferences,
             Destination.Plugins,
+            is Destination.PluginSettings,
             is Destination.Board,
             is Destination.BoardEditor,
             -> null
@@ -156,6 +162,7 @@ private fun Destination.tokens(): List<String> =
         Destination.EditProfile -> listOf("profile")
         Destination.Preferences -> listOf("preferences")
         Destination.Plugins -> listOf("plugins")
+        is Destination.PluginSettings -> listOf("plugin", pluginId)
         is Destination.Account -> listOf("account", accountId)
         is Destination.Service -> listOf("service", accountId, pageId)
         is Destination.AccountSettings -> listOf("settings", accountId)
@@ -176,6 +183,7 @@ private fun decode(tokens: List<String>): BackStack {
                 "profile", "accounts" -> Destination.EditProfile
                 "preferences" -> Destination.Preferences
                 "plugins" -> Destination.Plugins
+                "plugin" -> Destination.PluginSettings(rest.removeFirst())
                 "account" -> Destination.Account(rest.removeFirst())
                 "service" -> Destination.Service(rest.removeFirst(), rest.removeFirst())
                 "settings" -> Destination.AccountSettings(rest.removeFirst())

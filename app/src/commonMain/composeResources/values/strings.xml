@@ -325,6 +325,16 @@
     <string name="action_dont_show_again">Don’t show again</string>
     <string name="nav_plugins">Plugins</string>
     <string name="plugins_title">Plugins</string>
+    <string name="plugin_settings_on">Use %1$s</string>
+    <string name="plugin_settings_off_body">Turned off, its accounts stay saved but are hidden and not refreshed until it’s on again.</string>
+    <plurals name="plugin_settings_hidden_accounts">
+        <item quantity="one">This profile has %1$d account of it.</item>
+        <item quantity="other">This profile has %1$d accounts of it.</item>
+    </plurals>
+    <string name="plugin_settings_services">Services</string>
+    <string name="plugin_settings_services_body">Only the services you select are shown under its accounts and fetched on refresh.</string>
+    <string name="plugin_off">Turned off</string>
+    <string name="plugin_open_settings">Settings</string>
     <string name="plugins_registry">Plugin registry</string>
     <string name="plugins_registry_unchecked">Not checked yet</string>
     <string name="plugins_registry_unreachable">Registry unreachable. Built-in plugins keep working; try again later.</string>

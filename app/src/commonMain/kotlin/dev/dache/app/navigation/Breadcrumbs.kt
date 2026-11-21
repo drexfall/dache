@@ -105,7 +105,7 @@ private fun crumbLabel(
     when (destination) {
         Destination.EditProfile -> stringResource(Res.string.profile_edit)
         Destination.Preferences -> stringResource(Res.string.preferences_title)
-        Destination.Plugins -> stringResource(Res.string.nav_plugins)
+        Destination.Plugins, is Destination.PluginSettings -> pluginCrumb(destination, state)
         is Destination.Account ->
             state.accounts
                 .firstOrNull { it.id == destination.accountId }
@@ -133,4 +133,18 @@ private fun crumbProvider(
             state.accounts.firstOrNull { it.id == destination.accountId }?.let { it.providerId to it.id }
         is Destination.Resource -> destination.ref.providerId to destination.ref.accountId
         else -> null
+    }
+
+/** The plugins page, or the name of the plugin whose settings are open. */
+@Composable
+private fun pluginCrumb(
+    destination: Destination,
+    state: DashboardState,
+): String =
+    if (destination is Destination.PluginSettings) {
+        state.pages.keys
+            .firstOrNull { it.id == destination.pluginId }
+            ?.displayName ?: destination.pluginId
+    } else {
+        stringResource(Res.string.nav_plugins)
     }

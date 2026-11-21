@@ -48,8 +48,6 @@ import dev.dache.app.navigation.keepingBoards
 import dev.dache.app.navigation.pop
 import dev.dache.app.navigation.push
 import dev.dache.app.navigation.sidebarEntry
-import dev.dache.app.plugins.PluginsScreen
-import dev.dache.app.plugins.PluginsViewModel
 import dev.dache.app.preferences.PreferencesScreen
 import dev.dache.app.profiles.EditProfileActions
 import dev.dache.app.profiles.EditProfileScreen
@@ -86,6 +84,7 @@ import dev.dache.core.model.TokenPermission
 import dev.dache.core.security.IntegrityChecker
 import dev.dache.core.security.IntegritySignal
 import dev.dache.core.settings.AppLockSettings
+import dev.dache.plugin.runtime.providerId
 import kotlinx.coroutines.launch
 
 /**
@@ -142,19 +141,6 @@ private fun actionsViewModel(
 private fun ActionDialogHost(viewModel: ActionsViewModel) {
     val step by viewModel.state.collectAsStateWithLifecycle()
     step?.let { ActionDialog(it, viewModel) }
-}
-
-@Composable
-private fun PluginsPage(
-    container: AppContainer,
-    onOpenMenu: (() -> Unit)?,
-) {
-    val pluginsViewModel =
-        viewModel {
-            PluginsViewModel(container.plugins, container.registryClient, container.accountRepository.accounts)
-        }
-    val pluginsState by pluginsViewModel.state.collectAsStateWithLifecycle()
-    PluginsScreen(pluginsViewModel, pluginsState, onOpenMenu)
 }
 
 private fun backgroundCard(
@@ -379,7 +365,13 @@ private fun DacheContent(
                                 initialSelection = target.widgetId,
                                 onClose = { stack = stack.pop() },
                             )
-                        Destination.Plugins -> PluginsPage(container, onOpenMenu)
+                        Destination.Plugins, is Destination.PluginSettings ->
+                            PluginPages(
+                                container,
+                                target,
+                                onOpenMenu,
+                                open,
+                            )
                         Destination.EditProfile ->
                             EditProfileScreen(
                                 profiles = profiles,
