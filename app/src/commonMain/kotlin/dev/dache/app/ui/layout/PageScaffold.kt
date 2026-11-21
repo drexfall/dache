@@ -38,8 +38,8 @@ import kotlin.time.Instant
  * Shared page frame. Compact: menu button for the modal sidebar. Expanded: the sidebar is always visible, so no
  * menu button. On Android every width gets pull to refresh; on desktop a thin progress bar under the app bar
  * shows a refresh instead (see [LocalPullToRefresh]). [header] sits under the app bar and stays put while the body
- * scrolls. [lastUpdated] shows as "Updated 3 h ago" beside the refresh control, in the warning tone once the data
- * is older than the page's staleness threshold.
+ * scrolls. [lastUpdated] shows as "Updated 3 h ago" ahead of the page's [actions], in the warning tone once the
+ * data is older than the page's staleness threshold.
  */
 @Composable
 fun PageScaffold(
@@ -88,8 +88,8 @@ fun PageScaffold(
                         }
                     },
                     actions = {
-                        actions()
                         UpdatedChip(lastUpdated)
+                        actions()
                         IconButton(onClick = onRefresh) {
                             Icon(Icons.Filled.Refresh, contentDescription = stringResource(Res.string.action_refresh))
                         }
