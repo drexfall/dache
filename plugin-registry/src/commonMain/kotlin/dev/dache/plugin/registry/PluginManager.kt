@@ -3,6 +3,7 @@ package dev.dache.plugin.registry
 import dev.dache.core.model.Profile
 import dev.dache.core.provider.DevOpsProvider
 import dev.dache.core.provider.ProviderCatalog
+import dev.dache.core.provider.ProviderChoices
 import dev.dache.plugin.api.AuthSpec
 import dev.dache.plugin.api.IndexEntry
 import dev.dache.plugin.api.PluginManifest
@@ -98,6 +99,9 @@ class PluginManager(
     /** The active profile's plugins, following every switch. */
     private val profilePlugins = combine(store.state, profileId) { state, id -> state.of(id) }
 
+    /** Which plugins the active profile has on, and which of their pages it shows and fetches. */
+    val choices = PluginChoices(store, profileId)
+
     private val effective = MutableStateFlow(bundled.map { Plugin(it, PluginSource.BUNDLED) })
     private val status = MutableStateFlow<RegistryStatus>(RegistryStatus.Unchecked)
 
@@ -118,7 +122,18 @@ class PluginManager(
         val byId = bundled.associate { it.id to Plugin(it, PluginSource.BUNDLED) } + installed.associateBy { it.id }
         val plugins = byId.values.sortedBy { it.manifest.name.lowercase() }
         effective.value = plugins
-        catalog.replace(plugins.associate { plugin -> plugin.manifest.providerId() to providerFor(plugin.manifest) })
+        val providerIds = plugins.associate { it.id to it.manifest.providerId() }
+        catalog.replace(
+            plugins.associate { plugin -> plugin.manifest.providerId() to providerFor(plugin.manifest) },
+            ProviderChoices(
+                off = profile.off.mapNotNull { providerIds[it] }.toSet(),
+                hiddenPages =
+                    profile.hiddenPages
+                        .mapNotNull { (id, pages) ->
+                            providerIds[id]?.let { it to pages }
+                        }.toMap(),
+            ),
+        )
     }
 
     /** Fetches the signed index. A failure leaves installed plugins as they are. */

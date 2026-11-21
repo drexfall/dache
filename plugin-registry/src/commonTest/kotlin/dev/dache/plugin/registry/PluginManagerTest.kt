@@ -5,6 +5,7 @@ import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderSnapshot
 import dev.dache.core.provider.DevOpsProvider
 import dev.dache.core.provider.ProviderCatalog
+import dev.dache.core.provider.ProviderChoices
 import dev.dache.plugin.api.PluginManifest
 import dev.dache.plugin.runtime.http.createPluginHttpClient
 import dev.dache.plugin.runtime.providerId
@@ -227,6 +228,34 @@ class PluginManagerTest {
             runCurrent()
             assertNotNull(manager.plugins.value.firstOrNull { it.id == "example" })
             assertTrue(manager.allowSideload.first())
+        }
+
+    @Test
+    fun turnedOffPluginsAndHiddenPagesReachTheCatalogForTheirProfileOnly() =
+        runTest {
+            val manager = manager()
+            val netlify =
+                manager.plugins.value
+                    .single { it.id == "netlify" }
+                    .manifest
+                    .providerId()
+
+            manager.choices.setOn("netlify", false)
+            manager.choices.setPageShown("netlify", "dns", false)
+            runCurrent()
+            assertEquals(setOf(netlify), catalog.choices.value.off)
+            assertEquals(setOf("dns"), catalog.choices.value.hiddenPages(netlify))
+            assertNotNull(catalog[netlify], "a plugin turned off stays installed")
+
+            activeProfile.value = "home"
+            runCurrent()
+            assertEquals(ProviderChoices(), catalog.choices.value)
+
+            activeProfile.value = "work"
+            manager.choices.setOn("netlify", true)
+            manager.choices.setPageShown("netlify", "dns", true)
+            runCurrent()
+            assertEquals(ProviderChoices(), catalog.choices.value)
         }
 
     @Test

@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -23,11 +25,16 @@ data class InstalledPlugin(
     val sha256: String,
 )
 
-/** One profile's plugins: those installed over the bundled ones, and its opt-in for plugins from files. */
+/**
+ * One profile's plugins: those installed over the bundled ones, its opt-in for plugins from files, the plugins it
+ * turned [off] by id, and each plugin's [hiddenPages] by plugin id.
+ */
 @Serializable
 data class ProfilePlugins(
     val installed: List<InstalledPlugin> = emptyList(),
     val allowSideload: Boolean = false,
+    val off: Set<String> = emptySet(),
+    val hiddenPages: Map<String, Set<String>> = emptyMap(),
 )
 
 /**
@@ -80,5 +87,49 @@ class DataStorePluginStore(
         /** [path] must end in `.preferences_pb`. */
         fun create(path: String): DataStorePluginStore =
             DataStorePluginStore(PreferenceDataStoreFactory.createWithPath(produceFile = { path.toPath() }))
+    }
+}
+
+/**
+ * Edits the active profile's choices in [store]: which plugins are on, and which of a plugin's pages are shown and
+ * fetched. [profileId] names the active profile.
+ */
+class PluginChoices internal constructor(
+    private val store: PluginStore,
+    private val profileId: Flow<String>,
+) {
+    private val current = combine(store.state, profileId) { state, id -> state.of(id) }
+
+    /** Ids of the plugins the active profile turned off. */
+    val off: Flow<Set<String>> = current.map { it.off }
+
+    /** Each plugin's hidden page ids, by plugin id. */
+    val hiddenPages: Flow<Map<String, Set<String>>> = current.map { it.hiddenPages }
+
+    suspend fun setOn(
+        pluginId: String,
+        on: Boolean,
+    ) = update { it.copy(off = if (on) it.off - pluginId else it.off + pluginId) }
+
+    suspend fun setPageShown(
+        pluginId: String,
+        pageId: String,
+        shown: Boolean,
+    ) = update { plugins ->
+        val hidden = plugins.hiddenPages[pluginId].orEmpty().let { if (shown) it - pageId else it + pageId }
+        plugins.copy(
+            hiddenPages =
+                if (hidden.isEmpty()) {
+                    plugins.hiddenPages - pluginId
+                } else {
+                    plugins.hiddenPages +
+                        (pluginId to hidden)
+                },
+        )
+    }
+
+    private suspend fun update(transform: (ProfilePlugins) -> ProfilePlugins) {
+        val id = profileId.first()
+        store.update { it.updating(id, transform) }
     }
 }
