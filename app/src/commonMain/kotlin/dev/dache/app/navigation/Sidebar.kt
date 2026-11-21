@@ -1,29 +1,22 @@
 package dev.dache.app.navigation
 
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Add
-import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.LocalMinimumInteractiveComponentSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -38,11 +31,7 @@ import dev.dache.app.resources.app_name
 import dev.dache.app.resources.board_open_editor
 import dev.dache.app.resources.context_open
 import dev.dache.app.resources.nav_accounts_header
-import dev.dache.app.resources.nav_add_account
-import dev.dache.app.resources.nav_manage_accounts
-import dev.dache.app.resources.nav_new_board
 import dev.dache.app.resources.nav_no_accounts
-import dev.dache.app.resources.nav_plugins
 import dev.dache.app.resources.nav_problems
 import dev.dache.app.resources.nav_refresh_failed
 import dev.dache.app.resources.open_in
@@ -63,21 +52,18 @@ import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Clock
 
 /**
- * The active profile's boards, then one entry per account in the profile and one row to manage or add accounts.
- * Plugins and the profile switcher stay at the bottom while the rest scrolls. The first board is home, so it
- * carries the count of every problem.
+ * The active profile's boards, then its accounts, with the profile selector at the foot; managing any of them is
+ * in Edit profile, from the selector. The first board is home, so it carries the count of every problem.
  */
 @Composable
 fun Sidebar(
     state: DashboardState,
     current: Destination,
     onSelect: (Destination) -> Unit,
-    onAddAccount: () -> Unit,
     modifier: Modifier = Modifier,
     profiles: Profiles = Profiles(),
     profileActions: ProfileActions = ProfileActions.None,
     boards: List<Board> = emptyList(),
-    onNewBoard: (() -> Unit)? = null,
     onEditProfile: () -> Unit = {},
     onOpenPreferences: () -> Unit = {},
 ) {
@@ -88,121 +74,89 @@ fun Sidebar(
                 style = MaterialTheme.typography.titleLarge,
                 modifier = Modifier.padding(start = 16.dp, bottom = 12.dp),
             )
-            NavigationItems(state, current, onSelect, onAddAccount, boards, onNewBoard)
+            BoardItems(boards, current, onSelect, state.summary.problemCount)
+            AccountItems(state, current, onSelect)
         }
         HorizontalDivider(Modifier.padding(vertical = 12.dp))
-        NavigationDrawerItem(
-            label = { Text(stringResource(Res.string.nav_plugins)) },
-            icon = { Icon(Icons.Filled.Build, contentDescription = null) },
-            selected = current == Destination.Plugins,
-            onClick = { onSelect(Destination.Plugins) },
-        )
         ProfileSwitcher(
             profiles = profiles,
             accountCount = state.accounts.size,
             actions = profileActions,
-            modifier = Modifier.padding(top = 8.dp),
             onEditProfile = onEditProfile,
             onOpenPreferences = onOpenPreferences,
         )
     }
 }
 
-/** Boards, then accounts and the row that manages them: everything that scrolls. */
+/** One entry per account in the profile, with the open account's pages under it. */
 @Composable
-private fun NavigationItems(
+private fun AccountItems(
     state: DashboardState,
     current: Destination,
     onSelect: (Destination) -> Unit,
-    onAddAccount: () -> Unit,
-    boards: List<Board>,
-    onNewBoard: (() -> Unit)?,
 ) {
-    Column {
-        BoardItems(boards, current, onSelect, onNewBoard, state.summary.problemCount)
-
-        // Adding an account sits on the header, so the accounts group ends in a single row that manages them.
-        Row(
-            Modifier.padding(start = 16.dp, end = 12.dp, top = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(
-                stringResource(Res.string.nav_accounts_header),
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.weight(1f),
-            )
-            // A header-sized target: the usual 48dp would push the list down.
-            CompositionLocalProvider(LocalMinimumInteractiveComponentSize provides 0.dp) {
-                IconButton(onClick = onAddAccount, modifier = Modifier.size(32.dp)) {
-                    Icon(Icons.Filled.Add, contentDescription = stringResource(Res.string.nav_add_account))
-                }
-            }
-        }
-        if (state.accounts.isEmpty()) {
-            Text(
-                stringResource(Res.string.nav_no_accounts),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
-            )
-        }
-        val now = Clock.System.now()
-        state.accounts.forEach { account ->
-            val result = state.results.firstOrNull { it.account.id == account.id }
-            val problems = result?.snapshot?.let { DashboardSummary.from(listOf(it), now).problemCount } ?: 0
-            ContextMenuArea(accountMenu(account, onSelect)) { menuActions ->
-                NavigationDrawerItem(
-                    modifier = menuActions,
-                    label = {
-                        Column {
-                            Text(account.providerId.displayName, maxLines = 1)
-                            Text(
-                                account.displayName,
-                                style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                            )
-                        }
-                    },
-                    icon = { ProviderAvatar(account.providerId, accountId = account.id) },
-                    selected = current == Destination.Account(account.id),
-                    onClick = { onSelect(Destination.Account(account.id)) },
-                    badge = {
-                        if (result?.error != null) {
-                            Icon(
-                                Icons.Filled.Warning,
-                                contentDescription = stringResource(Res.string.nav_refresh_failed),
-                                tint = MaterialTheme.colorScheme.error,
-                            )
-                        } else {
-                            ProblemBadge(problems)
-                        }
-                    },
-                )
-            }
-            // The open account's pages, so moving between them is one tap.
-            if (current.accountId == account.id) {
-                ServicePageItems(account.id, state.pages(account.providerId), result?.snapshot, current, onSelect)
-            }
-        }
-        NavigationDrawerItem(
-            label = { Text(stringResource(Res.string.nav_manage_accounts)) },
-            icon = { Icon(Icons.Filled.Settings, contentDescription = null) },
-            selected = current == Destination.EditProfile,
-            onClick = { onSelect(Destination.EditProfile) },
+    Text(
+        stringResource(Res.string.nav_accounts_header),
+        style = MaterialTheme.typography.labelMedium,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+        modifier = Modifier.padding(start = 16.dp, top = 24.dp, bottom = 8.dp),
+    )
+    if (state.accounts.isEmpty()) {
+        Text(
+            stringResource(Res.string.nav_no_accounts),
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            modifier = Modifier.padding(start = 16.dp, bottom = 8.dp),
         )
+    }
+    val now = Clock.System.now()
+    state.accounts.forEach { account ->
+        val result = state.results.firstOrNull { it.account.id == account.id }
+        val problems = result?.snapshot?.let { DashboardSummary.from(listOf(it), now).problemCount } ?: 0
+        ContextMenuArea(accountMenu(account, onSelect)) { menuActions ->
+            NavigationDrawerItem(
+                modifier = menuActions,
+                label = {
+                    Column {
+                        Text(account.providerId.displayName, maxLines = 1)
+                        Text(
+                            account.displayName,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                },
+                icon = { ProviderAvatar(account.providerId, accountId = account.id) },
+                selected = current == Destination.Account(account.id),
+                onClick = { onSelect(Destination.Account(account.id)) },
+                badge = {
+                    if (result?.error != null) {
+                        Icon(
+                            Icons.Filled.Warning,
+                            contentDescription = stringResource(Res.string.nav_refresh_failed),
+                            tint = MaterialTheme.colorScheme.error,
+                        )
+                    } else {
+                        ProblemBadge(problems)
+                    }
+                },
+            )
+        }
+        // The open account's pages, so moving between them is one tap.
+        if (current.accountId == account.id) {
+            ServicePageItems(account.id, state.pages(account.providerId), result?.snapshot, current, onSelect)
+        }
     }
 }
 
-/** The active profile's boards, home first, then a way to make another. */
+/** The active profile's boards, home first. */
 @Composable
 private fun BoardItems(
     boards: List<Board>,
     current: Destination,
     onSelect: (Destination) -> Unit,
-    onNewBoard: (() -> Unit)?,
     totalProblems: Int,
 ) {
     boards.forEachIndexed { index, board ->
@@ -218,14 +172,6 @@ private fun BoardItems(
                 modifier = menuActions,
             )
         }
-    }
-    if (onNewBoard != null) {
-        NavigationDrawerItem(
-            label = { Text(stringResource(Res.string.nav_new_board)) },
-            icon = { Icon(Icons.Filled.Add, contentDescription = null) },
-            selected = false,
-            onClick = onNewBoard,
-        )
     }
 }
 

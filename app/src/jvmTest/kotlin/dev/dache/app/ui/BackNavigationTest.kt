@@ -1,11 +1,14 @@
 package dev.dache.app.ui
 
+import androidx.compose.ui.test.hasClickAction
+import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import dev.dache.app.DacheApp
 import dev.dache.app.navigation.BackRequests
 import dev.dache.core.model.ConnectedAccount
@@ -13,7 +16,10 @@ import dev.dache.core.model.ProviderId
 import org.junit.Rule
 import org.junit.Test
 
-/** The whole app on the desktop layout: pages open from the sidebar and from each other, and back retraces them. */
+/**
+ * The whole app on the desktop layout: pages open from the sidebar, the profile menu and each other, and back
+ * retraces them.
+ */
 class BackNavigationTest {
     @get:Rule
     val rule = createComposeRule()
@@ -25,11 +31,16 @@ class BackNavigationTest {
     private fun hasDescription(text: String) =
         rule.onAllNodesWithContentDescription(text).fetchSemanticsNodes().isNotEmpty()
 
+    private fun openFromProfileMenu(entry: String) {
+        rule.onNodeWithContentDescription("Profile: Default").performClick()
+        rule.onNodeWithText(entry).performClick()
+    }
+
     /** Home is the only page where its board's name, "Overview", shows twice: in the sidebar and as the title. */
     private fun onHome() = count("Overview") == 2
 
     @Test
-    fun backRetracesHomeAccountSettingsAndTheTopLevelPages() {
+    fun backRetracesHomeAccountSettingsAndTheProfilePages() {
         val container = testContainer(listOf(ConnectedAccount("acc-1", ProviderId.NETLIFY, "acme")))
         rule.setContent { TestHost { DacheApp(container, backRequests = back) } }
         rule.waitUntil(TIMEOUT) { onHome() }
@@ -46,13 +57,13 @@ class BackNavigationTest {
         back.request()
         rule.waitUntil(TIMEOUT) { onHome() }
 
-        // Top-level pages stack too, and a page already open is gone back to rather than pushed again.
-        rule.onNodeWithText("Manage accounts").performClick()
-        rule.waitUntil(TIMEOUT) { count("Edit profile") == 1 }
-        rule.onAllNodesWithText("Plugins")[0].performClick()
+        // Top-level pages come from the profile menu and stack too; a page already open is gone back to.
+        openFromProfileMenu("Edit profile")
+        rule.waitUntil(TIMEOUT) { count("Profile name") == 1 }
+        rule.onNode(hasText("Plugins") and hasClickAction()).performScrollTo().performClick()
         rule.waitUntil(TIMEOUT) { count("Plugin registry") == 1 }
-        rule.onAllNodesWithText("Manage accounts")[0].performClick()
-        rule.waitUntil(TIMEOUT) { count("Edit profile") == 1 }
+        openFromProfileMenu("Edit profile")
+        rule.waitUntil(TIMEOUT) { count("Profile name") == 1 && count("Plugin registry") == 0 }
         back.request()
         rule.waitUntil(TIMEOUT) { onHome() }
 

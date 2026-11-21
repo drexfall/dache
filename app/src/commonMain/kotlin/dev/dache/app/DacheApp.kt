@@ -275,10 +275,6 @@ private fun DacheContent(
                             open(it)
                             onPicked()
                         },
-                        onAddAccount = {
-                            accountsViewModel.startAdding()
-                            onPicked()
-                        },
                         profiles = profiles,
                         profileActions = profilesViewModel.actions,
                         onEditProfile = {
@@ -290,13 +286,6 @@ private fun DacheContent(
                             onPicked()
                         },
                         boards = boards.orEmpty(),
-                        onNewBoard = {
-                            boardsViewModel.create {
-                                open(Destination.Board(it.id))
-                                open(Destination.BoardEditor(it.id))
-                            }
-                            onPicked()
-                        },
                     )
                 }
                 val editProfileActions =

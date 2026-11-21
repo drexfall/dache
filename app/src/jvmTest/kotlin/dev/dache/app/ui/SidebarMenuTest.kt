@@ -36,7 +36,6 @@ class SidebarMenuTest {
                         state = DashboardState(accounts = listOf(account)),
                         current = Destination.Board("home"),
                         onSelect = { selected += it },
-                        onAddAccount = {},
                         boards = listOf(Board("home", "Overview", "default"), Board("ops", "Ops", "default")),
                     )
                 }
