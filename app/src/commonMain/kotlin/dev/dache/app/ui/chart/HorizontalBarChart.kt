@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -61,7 +60,7 @@ fun HorizontalBarChart(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 32.dp)
-                    .background(if (isSelected) colors.grid else Color.Transparent, RoundedCornerShape(6.dp))
+                    .background(if (isSelected) colors.grid else Color.Transparent, MaterialTheme.shapes.extraSmall)
                     .selectable(selected = isSelected, role = Role.Button) { onSelect(index.takeUnless { isSelected }) }
                     .clearAndSetSemantics {
                         contentDescription = "${item.label}: ${valueFormatter(item.value)}"

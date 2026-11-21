@@ -1,14 +1,17 @@
 package dev.dache.app.ui.theme
 
 import androidx.compose.foundation.isSystemInDarkTheme
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Shapes
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 
 /** Dynamic color where the platform supports it (Android 12+), otherwise null. */
 @Composable
@@ -124,6 +127,15 @@ private val DarkScheme =
         outlineVariant = Color(0xFF383835),
     )
 
+/**
+ * Square corners everywhere the theme decides. Material hard-codes a full pill on a few components, such as
+ * buttons and navigation items, so those set a square shape themselves.
+ */
+private val Square = RoundedCornerShape(0.dp)
+
+private val SquareShapes =
+    Shapes(extraSmall = Square, small = Square, medium = Square, large = Square, extraLarge = Square)
+
 @Composable
 fun DacheTheme(
     dark: Boolean = isSystemInDarkTheme(),
@@ -134,6 +146,6 @@ fun DacheTheme(
         LocalStatusColors provides if (dark) DarkStatus else LightStatus,
         LocalChartColors provides if (dark) DarkChart else LightChart,
     ) {
-        MaterialTheme(colorScheme = scheme, content = content)
+        MaterialTheme(colorScheme = scheme, shapes = SquareShapes, content = content)
     }
 }

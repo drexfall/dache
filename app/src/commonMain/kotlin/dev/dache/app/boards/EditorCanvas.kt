@@ -17,7 +17,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -184,10 +183,9 @@ private fun CanvasItem(
     if (dragging) {
         // Where the dragged widget will land.
         Canvas(Modifier.fillMaxSize()) {
-            drawRoundRect(colors.accent.copy(alpha = 0.12f), cornerRadius = CornerRadius(12.dp.toPx()))
-            drawRoundRect(
+            drawRect(colors.accent.copy(alpha = 0.12f))
+            drawRect(
                 colors.accent,
-                cornerRadius = CornerRadius(12.dp.toPx()),
                 style = Stroke(2.dp.toPx(), pathEffect = PathEffect.dashPathEffect(PLACEHOLDER_DASH)),
             )
         }
@@ -208,7 +206,7 @@ private fun CanvasItem(
         // A cover over the live widget: in the editor a press selects or moves it, so the list rows and chart
         // marks under it mustn't open a resource or pin a value. The canvas still sees every press.
         Box(Modifier.fillMaxSize().pointerInput(Unit) { awaitPointerEventScope { while (true) awaitPointerEvent() } })
-        if (selected) Box(Modifier.fillMaxSize().border(2.dp, colors.accent, RoundedCornerShape(12.dp)))
+        if (selected) Box(Modifier.fillMaxSize().border(2.dp, colors.accent, MaterialTheme.shapes.medium))
     }
 }
 
@@ -221,14 +219,12 @@ private fun GridGuides(
     val color = LocalChartColors.current.border
     val density = LocalDensity.current
     Canvas(Modifier.fillMaxWidth().height(with(density) { metrics.height(rows).toDp() })) {
-        val corner = CornerRadius(12.dp.toPx())
         for (row in 0 until rows) {
             for (column in 0 until metrics.columns) {
-                drawRoundRect(
+                drawRect(
                     color,
                     topLeft = Offset(metrics.x(column), metrics.y(row)),
                     size = Size(metrics.columnWidth, metrics.rowHeight),
-                    cornerRadius = corner,
                 )
             }
         }

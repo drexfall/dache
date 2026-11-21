@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -68,7 +67,7 @@ fun ProviderStatusCard(status: ProviderStatus) {
     val colors = LocalChartColors.current
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = colors.surface,
         border = BorderStroke(1.dp, colors.border),
     ) {
@@ -130,7 +129,7 @@ fun StatusBanner(
     if (impaired.isEmpty()) return
     val colors = LocalChartColors.current
     Surface(
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = colors.surface,
         border = BorderStroke(1.dp, colors.border),
         modifier = Modifier.fillMaxWidth(),
@@ -278,7 +277,7 @@ private fun Heading(text: String) {
 fun LevelChip(level: StatusLevel) {
     Row(
         Modifier
-            .background(MaterialTheme.colorScheme.surfaceContainerHigh, CircleShape)
+            .background(MaterialTheme.colorScheme.surfaceContainerHigh, MaterialTheme.shapes.small)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),

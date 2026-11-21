@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.List
 import androidx.compose.material.icons.filled.Add
@@ -123,7 +122,7 @@ fun BoardIconImage(
             painter,
             contentDescription = null,
             contentScale = ContentScale.Fit,
-            modifier = modifier.size(size).clip(RoundedCornerShape(size * CORNER_FRACTION)),
+            modifier = modifier.size(size).clip(MaterialTheme.shapes.extraSmall),
         )
     } else {
         Icon(symbolOf(icon).vector, contentDescription = null, modifier = modifier.size(size))
@@ -210,7 +209,7 @@ private fun IconTile(
             Modifier.selectable(selected = selected, role = Role.RadioButton, onClick = onClick)
         }
     Surface(
-        shape = RoundedCornerShape(8.dp),
+        shape = MaterialTheme.shapes.small,
         color = if (selected == true) colors.secondaryContainer else colors.surface,
         contentColor = if (selected == true) colors.onSecondaryContainer else colors.onSurfaceVariant,
         border =
@@ -218,7 +217,7 @@ private fun IconTile(
         modifier =
             Modifier
                 .size(TILE_SIZE)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(MaterialTheme.shapes.small)
                 .then(choice)
                 .semantics { contentDescription = label },
     ) {
@@ -227,6 +226,3 @@ private fun IconTile(
 }
 
 private val TILE_SIZE = 44.dp
-
-/** An uploaded icon's corners are rounded by this share of its size, like an app icon's. */
-private const val CORNER_FRACTION = 0.2f

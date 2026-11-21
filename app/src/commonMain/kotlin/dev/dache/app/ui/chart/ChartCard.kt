@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -70,7 +69,7 @@ fun ChartCard(
     var expanded by rememberSaveable(title) { mutableStateOf(true) }
     Surface(
         modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = colors.surface,
         border = BorderStroke(1.dp, colors.border),
     ) {
@@ -129,7 +128,7 @@ fun Legend(
                         LegendShape.SWATCH -> Modifier.size(10.dp)
                         LegendShape.LINE -> Modifier.size(width = 14.dp, height = 2.dp)
                     }
-                Box(keyModifier.background(item.color, RoundedCornerShape(2.dp)))
+                Box(keyModifier.background(item.color, MaterialTheme.shapes.extraSmall))
                 Text(item.label, style = MaterialTheme.typography.labelMedium, color = colors.secondaryText)
             }
         }
