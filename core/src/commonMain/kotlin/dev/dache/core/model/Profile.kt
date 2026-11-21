@@ -1,6 +1,7 @@
 package dev.dache.core.model
 
 import kotlinx.serialization.Serializable
+import kotlin.io.encoding.Base64
 
 /**
  * A named group of connected accounts, such as "Work" and "Personal". Only the active profile's accounts are shown,
@@ -10,7 +11,16 @@ import kotlinx.serialization.Serializable
 data class Profile(
     val id: String,
     val name: String = "",
+    /** A picture the user uploaded, base64; null shows the name's first letter instead. */
+    val picture: String? = null,
 ) {
+    /** The uploaded picture, or null for none or one that no longer reads as an image. */
+    val uploadedPicture: ProviderIcon?
+        get() = picture?.let { runCatching { Base64.decode(it) }.getOrNull() }?.let(ProviderIcon::of)
+
+    /** This profile showing [icon], or its initial again when null. */
+    fun withPicture(icon: ProviderIcon?): Profile = copy(picture = icon?.let { Base64.encode(it.bytes) })
+
     companion object {
         /** The profile accounts connected before profiles existed belong to. */
         const val DEFAULT_ID = "default"

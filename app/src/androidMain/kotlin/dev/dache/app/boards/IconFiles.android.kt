@@ -15,6 +15,8 @@ import java.io.IOException
 @Composable
 actual fun rememberImageFilePicker(
     maxBytes: Int,
+    // The system picker has its own heading.
+    @Suppress("UNUSED_PARAMETER") title: String,
     onPicked: (ByteArray?) -> Unit,
 ): () -> Unit {
     val context = LocalContext.current

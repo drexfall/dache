@@ -21,6 +21,9 @@
     <string name="profile_next">Switch to the next profile</string>
     <string name="profile_new">New profile</string>
     <string name="profile_edit">Edit profile</string>
+    <string name="profile_picture_upload">Upload picture</string>
+    <string name="profile_picture_remove">Remove picture</string>
+    <string name="profile_picture_dialog">Choose a picture</string>
     <string name="profile_section_boards">Boards</string>
     <string name="profile_section_accounts">Accounts</string>
     <string name="profile_section_alerts">Alerts</string>
@@ -433,6 +436,7 @@
     <string name="board_customize_title">Name and icon</string>
     <string name="board_icon_label">Icon</string>
     <string name="board_icon_upload">Upload an image</string>
+    <string name="board_icon_dialog">Choose an icon</string>
     <string name="board_icon_uploaded">Uploaded image</string>
     <string name="board_icon_unreadable">Couldn’t read that file. Choose an image up to 8 MB.</string>
     <string name="board_icon_not_image">That file isn’t an image the app can use. Try a PNG, JPEG, WebP or SVG.</string>

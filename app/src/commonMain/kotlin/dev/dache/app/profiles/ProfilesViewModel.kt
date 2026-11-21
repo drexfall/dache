@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.dache.core.account.AccountRepository
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.Profiles
+import dev.dache.core.model.ProviderIcon
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
@@ -45,6 +46,14 @@ class ProfilesViewModel(
         name: String,
     ) {
         viewModelScope.launch { accounts.renameProfile(id, name) }
+    }
+
+    /** Shows [picture] for profile [id], or its initial again when null. */
+    fun setPicture(
+        id: String,
+        picture: ProviderIcon?,
+    ) {
+        viewModelScope.launch { accounts.setProfilePicture(id, picture) }
     }
 
     fun delete(id: String) {

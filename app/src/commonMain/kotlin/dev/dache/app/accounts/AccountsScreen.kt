@@ -138,7 +138,7 @@ private fun MoveButton(
                 val name = profileName(profile)
                 DropdownMenuItem(
                     text = { Text(name) },
-                    leadingIcon = { ProfileBadge(name, size = 24.dp) },
+                    leadingIcon = { ProfileBadge(name, size = 24.dp, picture = profile.uploadedPicture) },
                     onClick = {
                         open = false
                         onMove(account, profile.id)

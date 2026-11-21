@@ -17,12 +17,13 @@ private val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "gif", "webp", "ico",
 @Composable
 actual fun rememberImageFilePicker(
     maxBytes: Int,
+    title: String,
     onPicked: (ByteArray?) -> Unit,
 ): () -> Unit {
     val callback = rememberUpdatedState(onPicked)
-    return remember(maxBytes) {
+    return remember(maxBytes, title) {
         {
-            val dialog = FileDialog(null as Frame?, "Choose an icon", FileDialog.LOAD)
+            val dialog = FileDialog(null as Frame?, title, FileDialog.LOAD)
             dialog.setFilenameFilter { _, name -> name.substringAfterLast('.').lowercase() in IMAGE_EXTENSIONS }
             dialog.isVisible = true
             val name = dialog.file

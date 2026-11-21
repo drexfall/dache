@@ -1,6 +1,7 @@
 package dev.dache.app.profiles
 
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
@@ -37,6 +38,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -45,6 +48,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import dev.dache.app.navigation.iconPainter
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.action_cancel
 import dev.dache.app.resources.preferences_title
@@ -63,6 +67,7 @@ import dev.dache.app.resources.profile_open_menu
 import dev.dache.app.resources.profile_switcher_description
 import dev.dache.core.model.Profile
 import dev.dache.core.model.Profiles
+import dev.dache.core.model.ProviderIcon
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
@@ -139,7 +144,7 @@ fun ProfileSwitcher(
                     },
         ) {
             if (compact) {
-                ProfileBadge(name, size = 36.dp, modifier = Modifier.padding(10.dp))
+                ProfileBadge(name, size = 36.dp, modifier = Modifier.padding(10.dp), picture = active.uploadedPicture)
                 return@Surface
             }
             Row(
@@ -147,7 +152,7 @@ fun ProfileSwitcher(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                ProfileBadge(name, size = 36.dp)
+                ProfileBadge(name, size = 36.dp, picture = active.uploadedPicture)
                 Column(Modifier.weight(1f)) {
                     Text(
                         name,
@@ -169,7 +174,7 @@ fun ProfileSwitcher(
                 val label = profileName(profile)
                 DropdownMenuItem(
                     text = { Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis) },
-                    leadingIcon = { ProfileBadge(label, size = 24.dp) },
+                    leadingIcon = { ProfileBadge(label, size = 24.dp, picture = profile.uploadedPicture) },
                     trailingIcon = {
                         if (profile.id == active.id) Icon(Icons.Filled.Check, contentDescription = null)
                     },
@@ -300,7 +305,19 @@ fun ProfileBadge(
     name: String,
     size: Dp = 28.dp,
     modifier: Modifier = Modifier,
+    picture: ProviderIcon? = null,
 ) {
+    val density = LocalDensity.current
+    val painter = remember(picture, density) { picture?.let { iconPainter(it, density) } }
+    if (painter != null) {
+        Image(
+            painter,
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = modifier.size(size).clip(CircleShape),
+        )
+        return
+    }
     Box(
         modifier.size(size).background(MaterialTheme.colorScheme.primaryContainer, CircleShape),
         contentAlignment = Alignment.Center,

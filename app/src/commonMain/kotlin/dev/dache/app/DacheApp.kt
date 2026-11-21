@@ -79,6 +79,7 @@ import dev.dache.core.model.AccountSetting
 import dev.dache.core.model.ActionInfo
 import dev.dache.core.model.ActionTarget
 import dev.dache.core.model.ConnectedAccount
+import dev.dache.core.model.ProviderIcon
 import dev.dache.core.model.Resource
 import dev.dache.core.model.ServiceResource
 import dev.dache.core.model.TokenPermission
@@ -297,6 +298,9 @@ private fun DacheContent(
                 val editProfileActions =
                     object : EditProfileActions {
                         override fun rename(name: String) = profilesViewModel.rename(profiles.active.id, name)
+
+                        override fun setPicture(picture: ProviderIcon?) =
+                            profilesViewModel.setPicture(profiles.active.id, picture)
 
                         override fun addAccount() = accountsViewModel.startAdding()
 

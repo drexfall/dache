@@ -5,6 +5,7 @@ import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.Profile
 import dev.dache.core.model.Profiles
 import dev.dache.core.model.ProviderError
+import dev.dache.core.model.ProviderIcon
 import dev.dache.core.model.ProviderId
 import dev.dache.core.model.TokenCheck
 import dev.dache.core.model.TokenPermission
@@ -156,6 +157,16 @@ class AccountRepository(
         val trimmed = name.trim().takeIf { it.isNotEmpty() } ?: return
         profileStore.updateProfiles { profiles ->
             profiles.copy(all = profiles.all.map { if (it.id == id) it.copy(name = trimmed) else it })
+        }
+    }
+
+    /** Shows [picture] for profile [id], or its initial again when null. */
+    suspend fun setProfilePicture(
+        id: String,
+        picture: ProviderIcon?,
+    ) {
+        profileStore.updateProfiles { profiles ->
+            profiles.copy(all = profiles.all.map { if (it.id == id) it.withPicture(picture) else it })
         }
     }
 

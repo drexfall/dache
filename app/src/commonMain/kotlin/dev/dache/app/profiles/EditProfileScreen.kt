@@ -18,6 +18,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -34,11 +35,16 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import dev.dache.app.accounts.AccountsSection
 import dev.dache.app.boards.BoardIconImage
+import dev.dache.app.boards.MAX_ICON_FILE_BYTES
+import dev.dache.app.boards.iconFromUpload
+import dev.dache.app.boards.rememberImageFilePicker
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.action_cancel
 import dev.dache.app.resources.board_delete
 import dev.dache.app.resources.board_delete_body
 import dev.dache.app.resources.board_delete_title
+import dev.dache.app.resources.board_icon_not_image
+import dev.dache.app.resources.board_icon_unreadable
 import dev.dache.app.resources.nav_new_board
 import dev.dache.app.resources.nav_plugins
 import dev.dache.app.resources.profile_board_widgets
@@ -46,6 +52,9 @@ import dev.dache.app.resources.profile_delete_board
 import dev.dache.app.resources.profile_edit
 import dev.dache.app.resources.profile_edit_board
 import dev.dache.app.resources.profile_name_label
+import dev.dache.app.resources.profile_picture_dialog
+import dev.dache.app.resources.profile_picture_remove
+import dev.dache.app.resources.profile_picture_upload
 import dev.dache.app.resources.profile_plugins_body
 import dev.dache.app.resources.profile_save
 import dev.dache.app.resources.profile_section_accounts
@@ -54,14 +63,15 @@ import dev.dache.app.resources.profile_section_boards
 import dev.dache.app.ui.layout.PageScaffold
 import dev.dache.core.boards.Board
 import dev.dache.core.model.ConnectedAccount
+import dev.dache.core.model.Profile
 import dev.dache.core.model.Profiles
+import dev.dache.core.model.ProviderIcon
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** What Edit profile changes. Every one acts on the active profile. */
-interface EditProfileActions {
-    fun rename(name: String)
-
+/** What Edit profile does to the active profile's accounts. */
+interface ProfileAccountActions {
     fun addAccount()
 
     fun removeAccount(account: ConnectedAccount)
@@ -72,7 +82,10 @@ interface EditProfileActions {
     )
 
     fun openAccountSettings(account: ConnectedAccount)
+}
 
+/** What Edit profile does to the active profile's boards. */
+interface ProfileBoardActions {
     fun openBoard(board: Board)
 
     fun editBoard(board: Board)
@@ -80,14 +93,24 @@ interface EditProfileActions {
     fun newBoard()
 
     fun deleteBoard(board: Board)
+}
+
+/** What Edit profile changes. Every one acts on the active profile. */
+interface EditProfileActions :
+    ProfileAccountActions,
+    ProfileBoardActions {
+    fun rename(name: String)
+
+    /** Shows [picture] for the profile, or its initial again when null. */
+    fun setPicture(picture: ProviderIcon?)
 
     fun openPlugins()
 }
 
 /**
- * Everything that belongs to the active profile in one place: its name, its accounts, its boards, the alerts its
- * background checks send ([alertsCard], where the platform runs them) and its plugins. The profile's last board
- * can't be deleted, so there is always a home page.
+ * Everything that belongs to the active profile in one place: its picture and name, its accounts, its boards,
+ * the alerts its background checks send ([alertsCard], where the platform runs them) and its plugins. The
+ * profile's last board can't be deleted, so there is always a home page.
  */
 @Composable
 fun EditProfileScreen(
@@ -106,6 +129,7 @@ fun EditProfileScreen(
         onRefresh = onRefresh,
         onOpenMenu = onOpenMenu,
     ) {
+        PictureField(profiles.active, actions::setPicture)
         NameField(profileName(profiles.active), actions::rename)
 
         SectionHeading(stringResource(Res.string.profile_section_accounts))
@@ -156,6 +180,49 @@ private fun NameField(
         )
         TextButton(onClick = { onRename(name.trim()) }, enabled = name.isNotBlank() && name.trim() != current) {
             Text(stringResource(Res.string.profile_save))
+        }
+    }
+}
+
+/**
+ * The profile's picture beside buttons to upload another or go back to the initial. Uploads are scaled down like
+ * board icons; a file that isn't a usable image says why instead.
+ */
+@Composable
+private fun PictureField(
+    profile: Profile,
+    onPicture: (ProviderIcon?) -> Unit,
+) {
+    var error by remember { mutableStateOf<StringResource?>(null) }
+    val pick =
+        rememberImageFilePicker(MAX_ICON_FILE_BYTES, stringResource(Res.string.profile_picture_dialog)) { bytes ->
+            val picture = bytes?.let(::iconFromUpload)
+            error =
+                when {
+                    bytes == null -> Res.string.board_icon_unreadable
+                    picture == null -> Res.string.board_icon_not_image
+                    else -> null
+                }
+            if (picture != null) onPicture(picture)
+        }
+    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+        ProfileBadge(profileName(profile), size = 64.dp, picture = profile.uploadedPicture)
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                OutlinedButton(onClick = pick) { Text(stringResource(Res.string.profile_picture_upload)) }
+                if (profile.picture != null) {
+                    TextButton(onClick = { onPicture(null) }) {
+                        Text(stringResource(Res.string.profile_picture_remove))
+                    }
+                }
+            }
+            error?.let {
+                Text(
+                    stringResource(it),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
     }
 }
