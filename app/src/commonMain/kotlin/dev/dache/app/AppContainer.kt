@@ -34,6 +34,7 @@ import dev.dache.plugin.runtime.http.createPluginHttpClient
 import dev.dache.plugin.runtime.providerFor
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
@@ -88,6 +89,7 @@ class AppContainer(
             registry = registryClient,
             bundled = BundledPlugins.manifests,
             providerFor = { providerFor(it, vault, httpClient, requestLogger) },
+            activeProfileId = stores.profiles.profiles.map { it.active.id },
         ).apply { start(scope) }
 
     val accountRepository = AccountRepository(accountStore, vault, catalog, profileStore = stores.profiles)

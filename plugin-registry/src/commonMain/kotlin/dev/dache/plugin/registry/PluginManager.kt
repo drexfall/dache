@@ -1,5 +1,6 @@
 package dev.dache.plugin.registry
 
+import dev.dache.core.model.Profile
 import dev.dache.core.provider.DevOpsProvider
 import dev.dache.core.provider.ProviderCatalog
 import dev.dache.plugin.api.AuthSpec
@@ -8,10 +9,14 @@ import dev.dache.plugin.api.PluginManifest
 import dev.dache.plugin.api.RegistryIndex
 import dev.dache.plugin.runtime.providerId
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
@@ -74,8 +79,10 @@ sealed interface RegistryStatus {
 }
 
 /**
- * Keeps [catalog] in step with the bundled plugins and those installed in [store]: an installed plugin replaces
- * the bundled one with its id. Installs from the registry are verified by [registry]; sideloads need the opt-in.
+ * Keeps [catalog] in step with the bundled plugins and those the active profile installed in [store]: an installed
+ * plugin replaces the bundled one with its id. Installs, removals and the sideload opt-in apply to the profile
+ * [activeProfileId] names at the time. Installs from the registry are verified by [registry]; sideloads need the
+ * opt-in.
  */
 class PluginManager(
     private val store: PluginStore,
@@ -84,7 +91,13 @@ class PluginManager(
     private val bundled: List<PluginManifest>,
     private val providerFor: (PluginManifest) -> DevOpsProvider,
     private val clock: Clock = Clock.System,
+    private val activeProfileId: Flow<String> = flowOf(Profile.DEFAULT_ID),
 ) {
+    private val profileId = activeProfileId.distinctUntilChanged()
+
+    /** The active profile's plugins, following every switch. */
+    private val profilePlugins = combine(store.state, profileId) { state, id -> state.of(id) }
+
     private val effective = MutableStateFlow(bundled.map { Plugin(it, PluginSource.BUNDLED) })
     private val status = MutableStateFlow<RegistryStatus>(RegistryStatus.Unchecked)
 
@@ -93,15 +106,15 @@ class PluginManager(
 
     val registryStatus: StateFlow<RegistryStatus> = status.asStateFlow()
 
-    val allowSideload = store.state.map { it.allowSideload }
+    val allowSideload = profilePlugins.map { it.allowSideload }
 
     /** Applies the stored plugins now and whenever they change. Until the first apply, [catalog] isn't ready. */
     fun start(scope: CoroutineScope) {
-        scope.launch { store.state.collect(::apply) }
+        scope.launch { profilePlugins.collect(::apply) }
     }
 
-    private fun apply(state: PluginState) {
-        val installed = state.installed.mapNotNull { stored -> stored.toPlugin() }
+    private fun apply(profile: ProfilePlugins) {
+        val installed = profile.installed.mapNotNull { stored -> stored.toPlugin() }
         val byId = bundled.associate { it.id to Plugin(it, PluginSource.BUNDLED) } + installed.associateBy { it.id }
         val plugins = byId.values.sortedBy { it.manifest.name.lowercase() }
         effective.value = plugins
@@ -151,7 +164,7 @@ class PluginManager(
     /** Checks a manifest from outside the registry. Fails unless sideloading is switched on. */
     suspend fun prepareSideload(json: String): Result<PendingInstall> =
         runCatching {
-            if (!store.state.first().allowSideload) throw RegistryException("Turn on installing from files first.")
+            if (!profilePlugins.first().allowSideload) throw RegistryException("Turn on installing from files first.")
             val manifest = RegistryClient.load(json, "This file")
             val digest = sha256Hex(json.encodeToByteArray())
             PendingInstall(manifest, json, digest, PluginSource.SIDELOADED, plugins.value.byId(manifest.id))
@@ -159,18 +172,20 @@ class PluginManager(
 
     suspend fun install(pending: PendingInstall) {
         val stored = InstalledPlugin(pending.json, pending.source, pending.sha256)
-        store.update { state ->
-            state.copy(installed = state.installed.filterNot { it.toPlugin()?.id == pending.manifest.id } + stored)
+        store.updateProfile(profileId.first()) { plugins ->
+            plugins.copy(installed = plugins.installed.filterNot { it.toPlugin()?.id == pending.manifest.id } + stored)
         }
     }
 
     /** Removes an installed plugin; a bundled one with the same id takes its place again. */
     suspend fun remove(id: String) {
-        store.update { state -> state.copy(installed = state.installed.filterNot { it.toPlugin()?.id == id }) }
+        store.updateProfile(profileId.first()) { plugins ->
+            plugins.copy(installed = plugins.installed.filterNot { it.toPlugin()?.id == id })
+        }
     }
 
     suspend fun setAllowSideload(allow: Boolean) {
-        store.update { it.copy(allowSideload = allow) }
+        store.updateProfile(profileId.first()) { it.copy(allowSideload = allow) }
     }
 
     /** Ids that removing an installed plugin falls back to, rather than taking the provider away. */
@@ -182,6 +197,11 @@ class PluginManager(
 }
 
 private fun List<Plugin>.byId(id: String): Plugin? = firstOrNull { it.id == id }
+
+private suspend fun PluginStore.updateProfile(
+    profileId: String,
+    transform: (ProfilePlugins) -> ProfilePlugins,
+) = update { it.updating(profileId, transform) }
 
 /** Newer versions of these plugins in [index]. */
 fun List<Plugin>.updatesIn(index: RegistryIndex): List<Update> {

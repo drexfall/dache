@@ -23,9 +23,18 @@ data class InstalledPlugin(
     val sha256: String,
 )
 
+/** One profile's plugins: those installed over the bundled ones, and its opt-in for plugins from files. */
+@Serializable
+data class ProfilePlugins(
+    val installed: List<InstalledPlugin> = emptyList(),
+    val allowSideload: Boolean = false,
+)
+
 /**
  * Everything the plugin manager persists. [lastSerial] is the newest registry index accepted, so an older one
- * can't be replayed; [allowSideload] is the opt-in for plugins from outside the registry.
+ * can't be replayed; it and the last check are shared, since there is one registry. [profiles] holds each
+ * profile's plugins. [installed] and [allowSideload] are from before plugins were per profile, and are where a
+ * profile without its own entry starts.
  */
 @Serializable
 data class PluginState(
@@ -33,7 +42,15 @@ data class PluginState(
     val lastSerial: Long = 0,
     val lastCheckedMillis: Long = 0,
     val allowSideload: Boolean = false,
-)
+    val profiles: Map<String, ProfilePlugins> = emptyMap(),
+) {
+    fun of(profileId: String): ProfilePlugins = profiles[profileId] ?: ProfilePlugins(installed, allowSideload)
+
+    fun updating(
+        profileId: String,
+        transform: (ProfilePlugins) -> ProfilePlugins,
+    ): PluginState = copy(profiles = profiles + (profileId to transform(of(profileId))))
+}
 
 interface PluginStore {
     val state: Flow<PluginState>

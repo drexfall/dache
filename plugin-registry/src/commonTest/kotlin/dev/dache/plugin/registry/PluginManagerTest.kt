@@ -25,6 +25,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PluginManagerTest {
@@ -60,6 +61,8 @@ class PluginManagerTest {
             },
         )
 
+    private val activeProfile = MutableStateFlow("work")
+
     private fun TestScope.manager(): PluginManager =
         PluginManager(
             store = store,
@@ -67,6 +70,7 @@ class PluginManagerTest {
             registry = RegistryClient(client, "$base/index.json", listOf(RegistryFixtures.PUBLIC_KEY)),
             bundled = BundledPlugins.manifests,
             providerFor = ::FakeProvider,
+            activeProfileId = activeProfile,
         ).also {
             it.start(backgroundScope)
             runCurrent()
@@ -185,6 +189,44 @@ class PluginManagerTest {
             val example = assertNotNull(manager.plugins.value.firstOrNull { it.id == "example" })
             assertFalse(example.verified)
             assertNotNull(catalog[example.manifest.providerId()])
+        }
+
+    @Test
+    fun eachProfileKeepsItsOwnPlugins() =
+        runTest {
+            val manager = manager()
+            manager.setAllowSideload(true)
+            manager.install(manager.prepareSideload(RegistryFixtures.EXAMPLE_0_1_0).getOrThrow())
+            runCurrent()
+            val example = manager.plugins.value.single { it.id == "example" }
+
+            activeProfile.value = "home"
+            runCurrent()
+            assertTrue(manager.plugins.value.none { it.id == "example" })
+            assertNull(catalog[example.manifest.providerId()], "the other profile's providers leave the catalog")
+            assertFalse(manager.allowSideload.first(), "the opt-in is per profile too")
+
+            activeProfile.value = "work"
+            runCurrent()
+            assertNotNull(manager.plugins.value.firstOrNull { it.id == "example" })
+        }
+
+    @Test
+    fun pluginsInstalledBeforeProfilesHadTheirOwnStayInEveryProfile() =
+        runTest {
+            val manager = manager()
+            activeProfile.value = "home"
+            manager.setAllowSideload(true)
+            manager.install(manager.prepareSideload(RegistryFixtures.EXAMPLE_0_1_0).getOrThrow())
+            runCurrent()
+            // Moved back to where an install was kept before plugins were per profile.
+            store.update { PluginState(installed = it.of("home").installed, allowSideload = true) }
+            runCurrent()
+
+            activeProfile.value = "work"
+            runCurrent()
+            assertNotNull(manager.plugins.value.firstOrNull { it.id == "example" })
+            assertTrue(manager.allowSideload.first())
         }
 
     @Test
