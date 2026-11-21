@@ -53,6 +53,15 @@ interface DevOpsProvider {
 
     suspend fun fetchSnapshot(account: ConnectedAccount): Result<ProviderSnapshot>
 
+    /**
+     * Like [fetchSnapshot], leaving out what only the [pages] in [hiddenPages] show, so turning a service off
+     * saves its requests. Providers that can't split their fetch get everything.
+     */
+    suspend fun fetchSnapshot(
+        account: ConnectedAccount,
+        hiddenPages: Set<String>,
+    ): Result<ProviderSnapshot> = fetchSnapshot(account)
+
     /** Whether [fetchStatus] has a public status page to read. */
     val hasStatus: Boolean get() = false
 

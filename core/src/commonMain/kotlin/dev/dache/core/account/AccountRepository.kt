@@ -51,10 +51,13 @@ class AccountRepository(
             accounts.map { it.copy(providerId = catalog.resolve(it.providerId), profileId = profiles.owner(it)) }
         }
 
-    /** The active profile's accounts: what the dashboard shows and refreshes. */
+    /**
+     * The active profile's accounts: what the dashboard shows and refreshes. Accounts of a provider the profile
+     * turned off stay stored but are left out until it's turned on again.
+     */
     val activeAccounts: Flow<List<ConnectedAccount>> =
-        combine(accounts, profileStore.profiles) { accounts, profiles ->
-            accounts.filter { it.profileId == profiles.active.id }
+        combine(accounts, profileStore.profiles, catalog.choices) { accounts, profiles, choices ->
+            accounts.filter { it.profileId == profiles.active.id && it.providerId !in choices.off }
         }
 
     /** What [providerId]'s token check reports on, to list before a token is checked. */

@@ -11,6 +11,9 @@ internal class CompiledResource(
     spec: ResourceSpec,
 ) {
     val kind = checkNotNull(ManifestKind.named(spec.kind)) { "manifest was not validated" }
+
+    /** What pages list this resource by: its service, or its kind. */
+    val key = spec.key
     val service = spec.service
     val list = CompiledList(spec.request, spec.items)
     val parents = spec.forEach?.let { CompiledList(it.request, it.items) }

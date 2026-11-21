@@ -79,6 +79,11 @@ class SelfHostedProvider(
     override suspend fun fetchSnapshot(account: ConnectedAccount): Result<ProviderSnapshot> =
         forServer(account.settings) { it.fetchSnapshot(account) }
 
+    override suspend fun fetchSnapshot(
+        account: ConnectedAccount,
+        hiddenPages: Set<String>,
+    ): Result<ProviderSnapshot> = forServer(account.settings) { it.fetchSnapshot(account, hiddenPages) }
+
     override suspend fun actionDefaults(
         account: ConnectedAccount,
         request: ActionRequest,
