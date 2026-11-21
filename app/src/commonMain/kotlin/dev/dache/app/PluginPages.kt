@@ -8,23 +8,28 @@ import dev.dache.app.navigation.Destination
 import dev.dache.app.plugins.PluginSettingsScreen
 import dev.dache.app.plugins.PluginsScreen
 import dev.dache.app.plugins.PluginsViewModel
+import dev.dache.app.sharing.SharedAccount
 import dev.dache.core.model.Profiles
 import dev.dache.plugin.registry.Plugin
 import dev.dache.plugin.runtime.providerId
 import kotlinx.coroutines.launch
 
-/** The plugin list, or one plugin's settings when [target] names it; a plugin in the list opens through [open]. */
+/**
+ * The pages a profile's tools open from Edit profile: the plugin list, one plugin's settings, and sharing.
+ * [open] goes to other pages; [onConnect] opens the add-account form for an imported account.
+ */
 @Composable
-internal fun PluginPages(
+internal fun ProfileToolPages(
     container: AppContainer,
     target: Destination,
     onOpenMenu: (() -> Unit)?,
     open: (Destination) -> Unit,
+    onConnect: (SharedAccount) -> Unit,
 ) {
-    if (target is Destination.PluginSettings) {
-        PluginSettingsPage(container, target.pluginId, onOpenMenu)
-    } else {
-        PluginsPage(container, onOpenMenu, onOpenPlugin = { open(Destination.PluginSettings(it.id)) })
+    when (target) {
+        is Destination.PluginSettings -> PluginSettingsPage(container, target.pluginId, onOpenMenu)
+        Destination.ShareProfile -> SharingPage(container, onOpenMenu, open, onConnect)
+        else -> PluginsPage(container, onOpenMenu, onOpenPlugin = { open(Destination.PluginSettings(it.id)) })
     }
 }
 

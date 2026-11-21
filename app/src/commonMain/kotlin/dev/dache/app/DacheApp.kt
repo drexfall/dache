@@ -82,6 +82,7 @@ import dev.dache.core.model.ActionInfo
 import dev.dache.core.model.ActionTarget
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderIcon
+import dev.dache.core.model.ProviderId
 import dev.dache.core.model.Resource
 import dev.dache.core.model.ServiceResource
 import dev.dache.core.model.TokenPermission
@@ -315,6 +316,8 @@ private fun DacheContent(
                         override fun deleteBoard(board: Board) = boardsViewModel.delete(board.id)
 
                         override fun openPlugins() = open(Destination.Plugins)
+
+                        override fun openSharing() = open(Destination.ShareProfile)
                     }
                 val page: @Composable (onOpenMenu: (() -> Unit)?) -> Unit = { onOpenMenu ->
                     when (val target = destination) {
@@ -370,13 +373,12 @@ private fun DacheContent(
                                 initialSelection = target.widgetId,
                                 onClose = { stack = stack.pop() },
                             )
-                        Destination.Plugins, is Destination.PluginSettings ->
-                            PluginPages(
-                                container,
-                                target,
-                                onOpenMenu,
-                                open,
-                            )
+                        Destination.Plugins, is Destination.PluginSettings, Destination.ShareProfile ->
+                            ProfileToolPages(container, target, onOpenMenu, open, onConnect = { account ->
+                                accountsViewModel.startAdding()
+                                accountsViewModel.selectProvider(ProviderId(account.provider))
+                                account.settings.forEach(accountsViewModel::updateSetting)
+                            })
                         Destination.EditProfile ->
                             EditProfileScreen(
                                 profiles = profiles,
