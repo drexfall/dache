@@ -1,12 +1,18 @@
 package dev.dache.app
 
+import dev.dache.app.sharing.ImportTarget
+import dev.dache.app.sharing.MergeMode
+import dev.dache.app.sharing.ProfileConfig
 import dev.dache.app.sharing.ProfileConfigCodec
 import dev.dache.app.sharing.SharedAccount
+import dev.dache.app.sharing.SharedBoard
+import dev.dache.app.sharing.SharedPlugins
 import dev.dache.app.sharing.uniqueName
 import dev.dache.app.ui.testContainer
 import dev.dache.core.alerts.AlertSettings
 import dev.dache.core.boards.BoardBackground
 import dev.dache.core.model.ConnectedAccount
+import dev.dache.core.model.Profile
 import dev.dache.core.model.ProviderId
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -68,6 +74,114 @@ class ConfigSharingTest {
                     container.alertStore.alertSettings.first(),
                 )
                 assertEquals(listOf(SharedAccount("netlify", "acme")), result.needsToken)
+            }
+        }
+
+    /** A setup as another device would send it: two boards, one account this device has and one it doesn't. */
+    private val setup =
+        ProfileConfig(
+            name = "Work",
+            boards = listOf(SharedBoard("Ops"), SharedBoard("Infra")),
+            accounts = listOf(SharedAccount("netlify", "acme"), SharedAccount("netlify", "beta")),
+            plugins = SharedPlugins(off = setOf("coolify")),
+            alerts = AlertSettings(enabled = true, intervalMinutes = 60),
+        )
+
+    private val here =
+        listOf(
+            ConnectedAccount("acc-1", ProviderId.NETLIFY, "acme"),
+            ConnectedAccount("acc-2", ProviderId.NETLIFY, "old"),
+        )
+
+    @Test
+    fun theDefaultProfileIsSharedUnderTheNameItShowsAs() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val container = testContainer()
+                assertEquals("Default", container.configSharing.export(includeTokens = false).name)
+            }
+        }
+
+    @Test
+    fun combiningKeepsWhatAProfileHasAndAddsTheRest() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val container = testContainer(here)
+                val boards = container.boardRepository
+                val home = boards.boards.first { it != null }!!.single()
+                boards.rename(home.id, "Ops")
+
+                val result =
+                    container.configSharing.import(
+                        setup,
+                        ImportTarget.Existing(Profile.DEFAULT_ID, MergeMode.COMBINE),
+                    )
+
+                assertEquals(Profile.DEFAULT_ID, result.profile.id, "no profile was made")
+                val names = boards.boards.first { list -> list?.size == 2 }!!.map { it.name }
+                assertEquals(listOf("Ops", "Infra"), names, "a board it has by name isn't added twice")
+                // beta came without a token, so it waits in needsToken instead of connecting.
+                assertEquals(
+                    listOf("acme", "old"),
+                    container.accountRepository.accounts
+                        .first()
+                        .map { it.displayName },
+                )
+                assertEquals(listOf(SharedAccount("netlify", "beta")), result.needsToken, "acme kept its token")
+                assertEquals(emptySet(), container.plugins.choices.off.first(), "plugin choices stay")
+                assertEquals(AlertSettings(), container.alertStore.alertSettings.first(), "alerts stay")
+            }
+        }
+
+    @Test
+    fun replacingMakesAProfileTheSetupButKeepsTokensItAlreadyHas() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val container = testContainer(here)
+                val boards = container.boardRepository
+                val home = boards.boards.first { it != null }!!.single()
+
+                val result =
+                    container.configSharing.import(
+                        setup,
+                        ImportTarget.Existing(Profile.DEFAULT_ID, MergeMode.REPLACE),
+                    )
+
+                val names = boards.boards.first { list -> list?.none { it.id == home.id } == true }!!.map { it.name }
+                assertEquals(listOf("Ops", "Infra"), names)
+                // acme is the same account it was, token and all; old is gone; beta waits for its token.
+                assertEquals(
+                    listOf("acc-1"),
+                    container.accountRepository.accounts
+                        .first()
+                        .map { it.id },
+                )
+                assertEquals(listOf(SharedAccount("netlify", "beta")), result.needsToken)
+                assertEquals(setOf("coolify"), container.plugins.choices.off.first())
+                assertEquals(setup.alerts, container.alertStore.alertSettings.first())
+                assertEquals(
+                    1,
+                    container.accountRepository.profiles
+                        .first()
+                        .all.size,
+                    "no profile was made",
+                )
+            }
+        }
+
+    @Test
+    fun aNewProfileTakesTheNameFromTheOtherDevice() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val container = testContainer()
+                assertEquals("Work", container.configSharing.import(setup).profile.name)
+                assertEquals("Work 2", container.configSharing.import(setup).profile.name)
+                assertEquals(
+                    "Default 2",
+                    container.configSharing
+                        .import(setup.copy(name = ""))
+                        .profile.name,
+                )
             }
         }
 

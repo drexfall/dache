@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
@@ -14,8 +15,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
@@ -23,34 +29,43 @@ import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.nearby_body
 import dev.dache.app.resources.nearby_copy_link
+import dev.dache.app.resources.nearby_countdown
+import dev.dache.app.resources.nearby_ending
+import dev.dache.app.resources.nearby_failed
+import dev.dache.app.resources.nearby_restart
 import dev.dache.app.resources.nearby_expired
 import dev.dache.app.resources.nearby_qr_description
+import dev.dache.app.resources.nearby_receive
+import dev.dache.app.resources.nearby_receive_body
+import dev.dache.app.resources.nearby_receive_cancel
+import dev.dache.app.resources.nearby_receive_title
 import dev.dache.app.resources.nearby_sent
-import dev.dache.app.resources.nearby_start
 import dev.dache.app.resources.nearby_stop
 import dev.dache.app.resources.nearby_stopped
 import dev.dache.app.resources.nearby_title
 import dev.dache.app.resources.nearby_tokens
 import dev.dache.app.resources.nearby_tokens_body
-import dev.dache.app.resources.nearby_waiting
+import dev.dache.app.resources.share_preparing
+import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
+import kotlin.time.ComparableTimeMark
+import kotlin.time.Duration.Companion.seconds
 
 /**
- * Sending the setup to one nearby device. Tokens go only if [includeTokens] is on, and only this way. While an
- * offer [link] is [state] WAITING, its QR code shows; otherwise how the last one ended, and a way to start again.
+ * Sending the setup to one nearby device. Its code shows as soon as [sending] has one, and changes every 30
+ * seconds until sending ends. Tokens go only if [includeTokens] is on, and only this way; switching it makes a new
+ * code. Once sending ends, it says how, with a way to start again.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun NearbyCard(
-    link: String?,
-    state: NearbyState?,
+    sending: NearbySending,
     includeTokens: Boolean,
     onIncludeTokens: (Boolean) -> Unit,
-    onStart: () -> Unit,
+    onRestart: () -> Unit,
     onStop: () -> Unit,
     onCopyLink: () -> Unit,
 ) {
-    val waiting = link != null && state == NearbyState.WAITING
     Card {
         Column(Modifier.padding(16.dp).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             Text(stringResource(Res.string.nearby_title), style = MaterialTheme.typography.titleSmall)
@@ -59,38 +74,87 @@ fun NearbyCard(
                 modifier =
                     Modifier.toggleable(
                         value = includeTokens,
-                        enabled = !waiting,
                         role = Role.Switch,
                         onValueChange = onIncludeTokens,
                     ),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 headlineContent = { Text(stringResource(Res.string.nearby_tokens)) },
                 supportingContent = { Text(stringResource(Res.string.nearby_tokens_body)) },
-                trailingContent = { Switch(checked = includeTokens, onCheckedChange = null, enabled = !waiting) },
+                trailingContent = { Switch(checked = includeTokens, onCheckedChange = null) },
             )
-            if (waiting) {
-                val code = remember(link) { qrCodeOf(link) }
-                code?.let { QrImage(it, stringResource(Res.string.nearby_qr_description)) }
-                Text(stringResource(Res.string.nearby_waiting), style = MaterialTheme.typography.bodySmall)
-            } else {
-                when (state) {
-                    NearbyState.SENT -> Res.string.nearby_sent
-                    NearbyState.EXPIRED -> Res.string.nearby_expired
-                    NearbyState.STOPPED -> Res.string.nearby_stopped
-                    else -> null
-                }?.let { Text(stringResource(it), style = MaterialTheme.typography.bodyMedium) }
+            when (sending) {
+                NearbySending.Starting -> Text(stringResource(Res.string.share_preparing))
+                is NearbySending.Waiting -> {
+                    val code = remember(sending.link) { qrCodeOf(sending.link) }
+                    code?.let { QrImage(it, stringResource(Res.string.nearby_qr_description)) }
+                    Countdown(sending)
+                }
+                else ->
+                    Text(
+                        when (sending) {
+                            NearbySending.Sent -> stringResource(Res.string.nearby_sent)
+                            NearbySending.Expired -> stringResource(Res.string.nearby_expired)
+                            is NearbySending.Failed -> sending.reason ?: stringResource(Res.string.nearby_failed)
+                            else -> stringResource(Res.string.nearby_stopped)
+                        },
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
             }
             FlowRow(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                if (waiting) {
-                    OutlinedButton(onClick = onCopyLink) { Text(stringResource(Res.string.nearby_copy_link)) }
-                    OutlinedButton(onClick = onStop) { Text(stringResource(Res.string.nearby_stop)) }
-                } else {
-                    OutlinedButton(onClick = onStart) { Text(stringResource(Res.string.nearby_start)) }
+                when (sending) {
+                    NearbySending.Starting -> Unit
+                    is NearbySending.Waiting -> {
+                        OutlinedButton(onClick = onCopyLink) { Text(stringResource(Res.string.nearby_copy_link)) }
+                        OutlinedButton(onClick = onStop) { Text(stringResource(Res.string.nearby_stop)) }
+                    }
+                    else -> OutlinedButton(onClick = onRestart) { Text(stringResource(Res.string.nearby_restart)) }
                 }
             }
         }
     }
+}
+
+/** How long until [waiting]'s code changes and sending ends, ticking each second. */
+@Composable
+private fun Countdown(waiting: NearbySending.Waiting) {
+    var nextCode by remember(waiting) { mutableStateOf(secondsUntil(waiting.nextCodeAt)) }
+    var ends by remember(waiting) { mutableStateOf(secondsUntil(waiting.endsAt)) }
+    LaunchedEffect(waiting) {
+        while (true) {
+            delay(1.seconds)
+            nextCode = secondsUntil(waiting.nextCodeAt)
+            ends = secondsUntil(waiting.endsAt)
+        }
+    }
+    val text =
+        if (nextCode < ends) {
+            stringResource(Res.string.nearby_countdown, nextCode, clock(ends))
+        } else {
+            stringResource(Res.string.nearby_ending, clock(ends))
+        }
+    Text(text, style = MaterialTheme.typography.bodySmall)
+}
+
+private fun secondsUntil(mark: ComparableTimeMark): Int = (-mark.elapsedNow()).inWholeSeconds.toInt().coerceAtLeast(0)
+
+/** [seconds] as m:ss. */
+private fun clock(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+
+/** Asks before receiving a nearby link that came from outside the app, naming the device it would fetch from. */
+@Composable
+fun IncomingLinkDialog(
+    host: String,
+    onReceive: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(Res.string.nearby_receive_title)) },
+        text = { Text(stringResource(Res.string.nearby_receive_body, host)) },
+        confirmButton = { TextButton(onClick = onReceive) { Text(stringResource(Res.string.nearby_receive)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.nearby_receive_cancel)) } },
+    )
 }

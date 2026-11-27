@@ -106,6 +106,53 @@ class AppLockControllerTest {
         }
 
     @Test
+    fun aShortErrandDoesNotLock() =
+        runTest(dispatcher) {
+            settings.value = AppLockSettings(enabled = true, timeout = LockTimeout.IMMEDIATELY)
+            val lock = controller()
+            lock.authenticate { true }
+
+            lock.onErrand()
+            lock.onBackground()
+            clock.advance(30.seconds)
+            lock.onForeground()
+            assertEquals(LockState.UNLOCKED, lock.state.value)
+
+            // The errand is spent: the next time away locks as usual.
+            lock.onBackground()
+            lock.onForeground()
+            assertEquals(LockState.LOCKED, lock.state.value)
+        }
+
+    @Test
+    fun aLongErrandStillLocks() =
+        runTest(dispatcher) {
+            settings.value = AppLockSettings(enabled = true, timeout = LockTimeout.IMMEDIATELY)
+            val lock = controller()
+            lock.authenticate { true }
+
+            lock.onErrand()
+            lock.onBackground()
+            clock.advance(AppLockController.ERRAND_LIMIT)
+            lock.onForeground()
+            assertEquals(LockState.LOCKED, lock.state.value)
+        }
+
+    @Test
+    fun anErrandThatNeverLeftDoesNotCoverALaterLeave() =
+        runTest(dispatcher) {
+            settings.value = AppLockSettings(enabled = true, timeout = LockTimeout.IMMEDIATELY)
+            val lock = controller()
+            lock.authenticate { true }
+
+            lock.onErrand()
+            clock.advance(10.seconds)
+            lock.onBackground()
+            lock.onForeground()
+            assertEquals(LockState.LOCKED, lock.state.value)
+        }
+
+    @Test
     fun aDestructiveConfirmReusesAnUnlockFromTheLastHalfMinute() =
         runTest(dispatcher) {
             val lock = controller()

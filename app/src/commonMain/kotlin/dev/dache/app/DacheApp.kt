@@ -240,6 +240,11 @@ private fun DacheContent(
         accountsViewModel.connected.collect { open(Destination.Account(it.id)) }
     }
     LaunchedEffect(Unit) { container.updatePluginsInBackground() }
+    // A nearby link opened from outside goes to the sharing page, which asks before receiving it.
+    val incomingLink by container.incomingLinks.pending.collectAsStateWithLifecycle()
+    LaunchedEffect(incomingLink) {
+        if (incomingLink != null && stack.current != Destination.ShareProfile) open(Destination.ShareProfile)
+    }
     // A removed account's pages have nothing left to show.
     LaunchedEffect(state.accounts, state.accountsLoaded) {
         if (state.accountsLoaded) stack = stack.keepingAccounts(state.accounts.map { it.id })
@@ -278,6 +283,10 @@ private fun DacheContent(
                         profileActions = profilesViewModel.actions,
                         onEditProfile = {
                             open(Destination.EditProfile)
+                            onPicked()
+                        },
+                        onShareProfile = {
+                            open(Destination.ShareProfile)
                             onPicked()
                         },
                         onOpenPreferences = {

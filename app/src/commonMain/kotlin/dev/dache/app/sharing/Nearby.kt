@@ -17,8 +17,32 @@ interface NearbyOffer {
     fun stop()
 }
 
-/** What a nearby link starts with. */
-const val NEARBY_PREFIX = "DACHE-NEARBY1:"
+/**
+ * What a nearby link starts with: a URI scheme, so a camera app that scans the code, or a tap on the link, can open
+ * Dache with it.
+ */
+const val NEARBY_PREFIX = "dache-nearby:"
+
+/** Whether [text] is a nearby link; scanners and keyboards may change the scheme's case. */
+fun isNearbyLink(text: String): Boolean = text.trim().startsWith(NEARBY_PREFIX, ignoreCase = true)
+
+/** The first nearby link in [text], such as a message it was shared in, or null. */
+fun findNearbyLink(text: String): String? =
+    NEARBY_LINK.find(text)?.value
+
+// Address, id and key exactly, so punctuation after a link in a sentence isn't taken as part of it.
+private val NEARBY_LINK =
+    Regex("""${Regex.escape(NEARBY_PREFIX)}[0-9.]+:\d+/[A-Za-z0-9_-]+/[A-Za-z0-9_-]+""", RegexOption.IGNORE_CASE)
+
+/** The address a nearby [link] fetches from, to show before receiving; null if it isn't one. */
+fun nearbyHostOf(link: String): String? =
+    link
+        .trim()
+        .takeIf(::isNearbyLink)
+        ?.drop(NEARBY_PREFIX.length)
+        ?.substringBefore('/')
+        ?.substringBeforeLast(':')
+        ?.takeIf { it.isNotEmpty() }
 
 /**
  * Serves [payload], encrypted, to the first device that brings this offer's link, for a few minutes at most.

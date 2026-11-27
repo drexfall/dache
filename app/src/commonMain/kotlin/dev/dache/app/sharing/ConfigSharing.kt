@@ -5,6 +5,7 @@ import dev.dache.core.account.tokenKey
 import dev.dache.core.alerts.AlertStore
 import dev.dache.core.boards.BackgroundStore
 import dev.dache.core.boards.BoardRepository
+import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.Profile
 import dev.dache.core.model.ProviderIcon
 import dev.dache.core.model.ProviderId
@@ -13,8 +14,36 @@ import dev.dache.plugin.registry.PluginManager
 import kotlinx.coroutines.flow.first
 import kotlin.io.encoding.Base64
 
+/** Where an imported setup goes. */
+sealed interface ImportTarget {
+    /** A new profile, named as the setup's was on the other device ("Work 2" when "Work" is taken here). */
+    data object NewProfile : ImportTarget
+
+    /** Into profile [profileId], which keeps its name and picture; [mode] says what happens to what it has. */
+    data class Existing(
+        val profileId: String,
+        val mode: MergeMode,
+    ) : ImportTarget
+}
+
+enum class MergeMode {
+    /**
+     * Keeps everything the profile has and adds what only the setup has: boards with names it doesn't have, and
+     * accounts it doesn't have. Its plugin choices and alerts stay as they are.
+     */
+    COMBINE,
+
+    /**
+     * Makes the profile's contents the setup's: its boards are replaced, accounts the setup doesn't have are
+     * removed with their tokens, and plugin choices and alerts become the setup's. Accounts both have keep their
+     * token here.
+     */
+    REPLACE,
+}
+
 /** What an import made, and what it couldn't finish on its own. */
 data class ImportResult(
+    /** The profile the setup went into, new or existing. */
     val profile: Profile,
     /** Accounts that came without a token, or whose token the provider refused: they need one entered. */
     val needsToken: List<SharedAccount>,
@@ -23,8 +52,9 @@ data class ImportResult(
 )
 
 /**
- * Turns the active profile into a [ProfileConfig] and back. An import always makes a new profile, so it can't
- * overwrite anything, and switches to it.
+ * Turns the active profile into a [ProfileConfig] and back. An import goes into a new profile, or into an existing
+ * one as an [ImportTarget] says, and switches to it. [defaultName] is what a profile without a name of its own is
+ * shown as, so a setup carries the name the other device saw.
  */
 class ConfigSharing(
     private val accounts: AccountRepository,
@@ -33,6 +63,7 @@ class ConfigSharing(
     private val backgrounds: BackgroundStore,
     private val plugins: PluginManager,
     private val alerts: AlertStore,
+    private val defaultName: suspend () -> String = { DEFAULT_NAME },
 ) {
     /** The active profile's setup; with [includeTokens], each account's token too, for the nearby transfer only. */
     suspend fun export(includeTokens: Boolean): ProfileConfig {
@@ -40,7 +71,7 @@ class ConfigSharing(
         val profile = profiles.active
         val own = accounts.accounts.first().filter { it.profileId == profile.id }
         return ProfileConfig(
-            name = profile.name,
+            name = profile.name.ifBlank { defaultName() },
             picture = profile.picture,
             boards =
                 boards.boards.first { it != null }.orEmpty().map { board ->
@@ -78,32 +109,85 @@ class ConfigSharing(
         )
     }
 
-    /** Makes a new profile from [config] and switches to it. */
-    suspend fun import(config: ProfileConfig): ImportResult {
+    /** Puts [config] where [target] says and switches to that profile. */
+    suspend fun import(
+        config: ProfileConfig,
+        target: ImportTarget = ImportTarget.NewProfile,
+    ): ImportResult =
+        when (target) {
+            ImportTarget.NewProfile -> importAsNew(config)
+            is ImportTarget.Existing -> importInto(config, target.profileId, target.mode)
+        }
+
+    private suspend fun importAsNew(config: ProfileConfig): ImportResult {
         val taken =
             accounts.profiles
                 .first()
                 .all
-                .map { it.name }
+                .map { it.name.ifBlank { defaultName() } }
                 .toSet()
-        val name = uniqueName(config.name.ifBlank { DEFAULT_NAME }, taken)
+        val name = uniqueName(config.name.ifBlank { defaultName() }, taken)
         val profile = checkNotNull(accounts.createProfile(name)) { "The setup has no usable name." }
         config.picture
             ?.let { runCatching { Base64.decode(it) }.getOrNull() }
             ?.let(ProviderIcon::of)
             ?.let { accounts.setProfilePicture(profile.id, it) }
         alerts.setAlertSettings(config.alerts)
-        config.plugins.off.forEach { plugins.choices.setOn(it, false) }
-        config.plugins.hiddenPages.forEach { (plugin, pages) ->
-            pages.forEach { plugins.choices.setPageShown(plugin, it, false) }
-        }
-        importBoards(config.boards)
+        setPluginChoices(config.plugins)
+        replaceBoards(config.boards)
+        return finish(profile, config, connectAccounts(config.accounts, profile.id))
+    }
 
-        val needsToken =
-            config.accounts.filter { shared ->
-                val token = shared.token ?: return@filter true
-                accounts.connect(ProviderId(shared.provider), token, shared.settings, profile.id).isFailure
+    private suspend fun importInto(
+        config: ProfileConfig,
+        profileId: String,
+        mode: MergeMode,
+    ): ImportResult {
+        val profile =
+            accounts.profiles
+                .first()
+                .all
+                .firstOrNull { it.id == profileId }
+        checkNotNull(profile) { "That profile is gone." }
+        accounts.switchProfile(profile.id)
+        val own = accounts.accounts.first().filter { it.profileId == profile.id }
+        val missing = config.accounts.filter { shared -> own.none { it.matches(shared) } }
+        when (mode) {
+            MergeMode.COMBINE -> {
+                // The board list follows the switch a moment later; wait for this profile's.
+                val names =
+                    boards.boards
+                        .first { list -> list != null && list.all { it.profileId == profile.id } }
+                        .orEmpty()
+                        .map { it.name }
+                        .toSet()
+                config.boards.filter { it.name !in names }.forEach { addBoard(it) }
             }
+            MergeMode.REPLACE -> {
+                own.filter { account -> config.accounts.none { account.matches(it) } }.forEach { accounts.remove(it) }
+                alerts.setAlertSettings(config.alerts)
+                setPluginChoices(config.plugins)
+                replaceBoards(config.boards)
+            }
+        }
+        return finish(profile, config, connectAccounts(missing, profile.id))
+    }
+
+    /** Connects each of [shared] that came with a working token; returns the ones that still need one. */
+    private suspend fun connectAccounts(
+        shared: List<SharedAccount>,
+        profileId: String,
+    ): List<SharedAccount> =
+        shared.filter { account ->
+            val token = account.token ?: return@filter true
+            accounts.connect(ProviderId(account.provider), token, account.settings, profileId).isFailure
+        }
+
+    private fun finish(
+        profile: Profile,
+        config: ProfileConfig,
+        needsToken: List<SharedAccount>,
+    ): ImportResult {
         val installed =
             plugins.plugins.value
                 .map { it.id }
@@ -115,31 +199,52 @@ class ConfigSharing(
         )
     }
 
-    /** [shared] as the active profile's boards, in place of the default board it was given. */
-    private suspend fun importBoards(shared: List<SharedBoard>) {
+    /** The active profile's plugins turned off and pages hidden exactly as [shared] has them. */
+    private suspend fun setPluginChoices(shared: SharedPlugins) {
+        val choices = plugins.choices
+        val off = choices.off.first()
+        (off - shared.off).forEach { choices.setOn(it, true) }
+        (shared.off - off).forEach { choices.setOn(it, false) }
+        val hidden = choices.hiddenPages.first()
+        hidden.forEach { (plugin, pages) ->
+            (pages - shared.hiddenPages[plugin].orEmpty()).forEach { choices.setPageShown(plugin, it, true) }
+        }
+        shared.hiddenPages.forEach { (plugin, pages) ->
+            (pages - hidden[plugin].orEmpty()).forEach { choices.setPageShown(plugin, it, false) }
+        }
+    }
+
+    /** Whether this is the setup's [shared] account: the same provider and the same account there. */
+    private fun ConnectedAccount.matches(shared: SharedAccount) =
+        providerId.id == shared.provider && displayName == shared.displayName
+
+    /** [shared] as the active profile's boards, in place of the ones it had, or the default one it was given. */
+    private suspend fun replaceBoards(shared: List<SharedBoard>) {
         if (shared.isEmpty()) return
-        val created =
-            shared.map { board ->
-                val made = boards.create(board.name)
-                boards.update(made.id) {
-                    it.copy(
-                        widgets = board.widgets,
-                        icon = board.icon,
-                        background = board.background?.copy(image = null),
-                    )
-                }
-                board.backgroundImage
-                    ?.let { runCatching { Base64.decode(it) }.getOrNull() }
-                    ?.let { boards.setBackgroundImage(made.id, it) }
-                made.id
-            }
-        // The new profile was given a default board; once ours are in, it goes.
+        val created = shared.map { addBoard(it) }
+        // Once ours are in, the rest go; a profile always keeps a board, so not before.
         val current = boards.boards.first { list -> list != null && created.all { id -> list.any { it.id == id } } }
         current.orEmpty().filter { it.id !in created }.forEach { boards.delete(it.id) }
     }
 
+    /** [board] added to the active profile; returns its id. */
+    private suspend fun addBoard(board: SharedBoard): String {
+        val made = boards.create(board.name)
+        boards.update(made.id) {
+            it.copy(
+                widgets = board.widgets,
+                icon = board.icon,
+                background = board.background?.copy(image = null),
+            )
+        }
+        board.backgroundImage
+            ?.let { runCatching { Base64.decode(it) }.getOrNull() }
+            ?.let { boards.setBackgroundImage(made.id, it) }
+        return made.id
+    }
+
     private companion object {
-        const val DEFAULT_NAME = "Shared"
+        const val DEFAULT_NAME = "Default"
     }
 }
 

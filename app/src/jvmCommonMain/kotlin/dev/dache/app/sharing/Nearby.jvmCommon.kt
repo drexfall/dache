@@ -42,8 +42,7 @@ internal fun offerNearbyOn(
         val key = random(KEY_BYTES)
         val id = random(ID_BYTES)
         val sealed = seal(payload, key, id)
-        val server = ServerSocket()
-        server.bind(InetSocketAddress(address, 0))
+        val server = bindPreferringNearbyPort(address)
         server.soTimeout = ACCEPT_POLL_MILLIS
         val link = "$NEARBY_PREFIX${address.hostAddress}:${server.localPort}/${encode(id)}/${encode(key)}"
         SocketOffer(link, server, sealed, id).also { it.serve(scope) }
@@ -56,7 +55,17 @@ actual suspend fun receiveNearby(link: String): Result<ByteArray> =
             val id = target.id
             val key = target.key
             Socket().use { socket ->
-                socket.connect(InetSocketAddress(target.host, target.port), CONNECT_MILLIS)
+                try {
+                    socket.connect(InetSocketAddress(target.host, target.port), CONNECT_MILLIS)
+                } catch (e: java.io.IOException) {
+                    // Raw socket errors (EHOSTUNREACH, refused, timed out) say nothing the user can act on. On the
+                    // same network these almost always mean the sender's firewall turned the connection away.
+                    throw java.io.IOException(
+                        "Couldn't reach the other device at ${target.host}. Check both are on the same network, " +
+                            "and that its firewall allows incoming TCP on port ${target.port}.",
+                        e,
+                    )
+                }
                 socket.soTimeout = READ_MILLIS
                 socket.getOutputStream().apply {
                     write(encode(id).encodeToByteArray() + '\n'.code.toByte())
@@ -156,16 +165,44 @@ private data class Link(
 )
 
 private fun parse(link: String): Link {
-    require(link.startsWith(NEARBY_PREFIX)) { "That isn't a nearby link." }
+    require(isNearbyLink(link)) { "That isn't a nearby link." }
     val (address, id, key) =
         link
-            .removePrefix(NEARBY_PREFIX)
             .trim()
+            .drop(NEARBY_PREFIX.length)
             .split('/')
-            .also { require(it.size == LINK_PARTS) }
+            .also { require(it.size == LINK_PARTS) { "That nearby link is incomplete." } }
     val host = address.substringBeforeLast(':')
     val port = address.substringAfterLast(':').toInt()
+    // Links can arrive from any app or web page; this keeps one from sending Dache anywhere but the local network.
+    require(isLocalAddress(host)) { "A nearby link can only point to a device on your local network." }
     return Link(host, port, decode(id), decode(key)).also { require(it.key.size == KEY_BYTES) }
+}
+
+/** Whether [host] is an IPv4 address, never a name to look up, on a local network or this device. */
+private fun isLocalAddress(host: String): Boolean {
+    if (!IPV4.matches(host)) return false
+    val address = InetAddress.getByName(host)
+    return address.isSiteLocalAddress || address.isLinkLocalAddress || address.isLoopbackAddress
+}
+
+private val IPV4 = Regex("""\d{1,3}(\.\d{1,3}){3}""")
+
+/**
+ * A server on [NEARBY_PORT], so a firewall needs only that one port opened, or on any free port when it's taken
+ * (another offer, or another app).
+ */
+private fun bindPreferringNearbyPort(address: InetAddress): ServerSocket {
+    val preferred = ServerSocket()
+    try {
+        preferred.bind(InetSocketAddress(address, NEARBY_PORT))
+        return preferred
+    } catch (
+        @Suppress("SwallowedException") e: java.io.IOException,
+    ) {
+        preferred.close()
+    }
+    return ServerSocket().apply { bind(InetSocketAddress(address, 0)) }
 }
 
 /** This device's IPv4 address on a local network, preferring Wi-Fi and Ethernet over virtual interfaces. */
@@ -182,6 +219,10 @@ private fun localAddress(): InetAddress? =
         .firstOrNull { it is Inet4Address && it.isSiteLocalAddress }
 
 private const val ID_BYTES = 16
+
+/** The port an offer listens on when it's free; the one to allow through a firewall. */
+const val NEARBY_PORT = 47913
+
 private const val LINK_PARTS = 3
 private const val MAX_LINE = 64
 private const val OFFER_MILLIS = 5 * 60 * 1000L

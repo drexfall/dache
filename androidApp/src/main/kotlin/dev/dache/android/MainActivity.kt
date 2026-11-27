@@ -7,6 +7,7 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,6 +69,27 @@ class MainActivity : FragmentActivity() {
         val integrity = AndroidIntegrityChecker(applicationContext)
         val backgroundChecks = BackgroundChecksPlatform(notificationAccess)
         setContent { DacheApp(container, authenticator, integrity, backgroundChecks) }
+        // Only a fresh start: after rotation the intent is the same one, already handled.
+        if (savedInstanceState == null) handleLink(intent)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLink(intent)
+    }
+
+    /** A nearby link opened or shared to Dache waits for the sharing page, which asks before receiving it. */
+    private fun handleLink(intent: Intent) {
+        val text =
+            when (intent.action) {
+                Intent.ACTION_VIEW -> intent.dataString
+                Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+                else -> null
+            } ?: return
+        if (!container.incomingLinks.offer(text)) {
+            Toast.makeText(this, R.string.link_not_nearby, Toast.LENGTH_SHORT).show()
+        }
     }
 
     /**

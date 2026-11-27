@@ -37,6 +37,19 @@ class NearbyTest {
         }
 
     @Test
+    fun aSecondOfferStillWorksWhenTheNearbyPortIsTaken() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val first = offer()
+                val second = offer()
+                assertTrue(first.link != second.link)
+
+                assertContentEquals(payload, receiveNearby(second.link).getOrThrow())
+                assertContentEquals(payload, receiveNearby(first.link).getOrThrow())
+            }
+        }
+
+    @Test
     fun aLinkWithAnotherIdOrKeyGetsNothingUsable() =
         runBlocking {
             withTimeout(TIMEOUT) {
@@ -67,6 +80,47 @@ class NearbyTest {
                 assertTrue(receiveNearby(offer.link).isFailure)
             }
         }
+
+    @Test
+    fun aLinkWithItsSchemeInCapitalsStillWorks() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val offer = offer()
+                val shouted = NEARBY_PREFIX.uppercase() + offer.link.removePrefix(NEARBY_PREFIX)
+                assertContentEquals(payload, receiveNearby(shouted).getOrThrow())
+            }
+        }
+
+    @Test
+    fun aLinkOffTheLocalNetworkIsRefusedWithoutConnecting() =
+        runBlocking {
+            val rest = "/AAAAAAAAAAAAAAAAAAAAAA/" + "A".repeat(43)
+            for (host in listOf("8.8.8.8:47913", "example.com:47913", "[::1]:47913")) {
+                val failure = receiveNearby("$NEARBY_PREFIX$host$rest").exceptionOrNull()
+                assertTrue(failure is IllegalArgumentException, "$host: $failure")
+            }
+        }
+
+    @Test
+    fun aLinkIsFoundInTheTextItWasSharedIn() {
+        val link = "${NEARBY_PREFIX}192.168.29.53:47913/AbC_-12/xYz-_9"
+        assertEquals(link, findNearbyLink("Open this: $link."))
+        assertEquals(null, findNearbyLink("Open this: https://example.com"))
+        assertEquals("192.168.29.53", nearbyHostOf(link))
+    }
+
+    @Test
+    fun onlyALinkWaitsToBeConfirmed() {
+        val links = IncomingLinks()
+        assertTrue(!links.offer("just some text"))
+        assertEquals(null, links.pending.value)
+
+        val link = "${NEARBY_PREFIX}192.168.29.53:47913/id/key"
+        assertTrue(links.offer("sent you $link"))
+        assertEquals(link, links.pending.value)
+        links.clear()
+        assertEquals(null, links.pending.value)
+    }
 
     private companion object {
         const val TIMEOUT = 20_000L

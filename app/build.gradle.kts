@@ -61,8 +61,10 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
-            // Scans QR codes through Google Play services, without the app asking for the camera.
-            implementation(libs.play.services.code.scanner)
+            // Scans QR codes in the app: CameraX shows the camera, ZXing reads the frames.
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
         }
         jvmTest.dependencies {
             implementation(libs.ktor.client.mock)

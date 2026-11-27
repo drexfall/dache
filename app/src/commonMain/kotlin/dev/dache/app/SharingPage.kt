@@ -2,16 +2,19 @@ package dev.dache.app
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import dev.dache.app.navigation.Destination
 import dev.dache.app.resources.Res
+import dev.dache.app.resources.nearby_receiving
+import dev.dache.app.resources.profile_default
 import dev.dache.app.resources.share_copied
 import dev.dache.app.resources.share_no_code
 import dev.dache.app.resources.share_not_setup
@@ -19,20 +22,27 @@ import dev.dache.app.resources.share_save_failed
 import dev.dache.app.resources.share_saved
 import dev.dache.app.resources.share_unreadable
 import dev.dache.app.sharing.ImportResult
-import dev.dache.app.sharing.NEARBY_PREFIX
+import dev.dache.app.sharing.ImportTarget
+import dev.dache.app.sharing.IncomingLinkDialog
 import dev.dache.app.sharing.NearbyCard
-import dev.dache.app.sharing.NearbyOffer
+import dev.dache.app.sharing.NearbySender
+import dev.dache.app.sharing.NearbySending
+import dev.dache.app.sharing.ProfileConfig
 import dev.dache.app.sharing.ProfileConfigCodec
+import dev.dache.app.sharing.ReceivedSetup
 import dev.dache.app.sharing.SharedAccount
 import dev.dache.app.sharing.SharingActions
 import dev.dache.app.sharing.SharingScreen
-import dev.dache.app.sharing.offerNearby
+import dev.dache.app.sharing.isNearbyLink
+import dev.dache.app.sharing.nearbyHostOf
+import dev.dache.app.sharing.uniqueName
 import dev.dache.app.sharing.receiveNearby
 import dev.dache.app.sharing.rememberQrScanner
 import dev.dache.app.sharing.rememberSetupFileOpener
 import dev.dache.app.sharing.rememberSetupFileSaver
 import dev.dache.app.ui.components.rememberTextCopier
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
@@ -54,12 +64,19 @@ internal fun SharingPage(
     val copier = rememberTextCopier()
     var message by remember { mutableStateOf<String?>(null) }
     var includeTokens by remember { mutableStateOf(false) }
-    var offer by remember { mutableStateOf<NearbyOffer?>(null) }
-    val offerState = offer?.state?.collectAsState()
-    // Leaving the page ends any offer still waiting.
-    val currentOffer by rememberUpdatedState(offer)
-    DisposableEffect(Unit) { onDispose { currentOffer?.stop() } }
     var result by remember { mutableStateOf<ImportResult?>(null) }
+    val sender =
+        remember {
+            NearbySender(container.scope, payload = { tokens ->
+                ProfileConfigCodec.toText(sharing.export(tokens)).encodeToByteArray()
+            })
+        }
+    val sending by sender.state.collectAsState()
+    // A code from the moment the page opens, and a new one after an import switches profiles; leaving ends it.
+    LaunchedEffect(sender, result) { sender.start(includeTokens) }
+    DisposableEffect(sender) { onDispose { sender.stop() } }
+    // A setup that arrived, waiting for the user to say where it goes.
+    var arrived by remember { mutableStateOf<Pair<ProfileConfig, ReceivedSetup>?>(null) }
     // Made again after an import, which switches to the new profile.
     val qrText by produceState<String?>(null, result) {
         value = ProfileConfigCodec.toText(sharing.export(includeTokens = false).withoutImages())
@@ -74,17 +91,19 @@ internal fun SharingPage(
             val trimmed = text.trim()
             val parsed =
                 when {
-                    trimmed.startsWith(NEARBY_PREFIX) ->
-                        receiveNearby(
-                            trimmed,
-                        ).mapCatching { ProfileConfigCodec.fromText(it.decodeToString()).getOrThrow() }
+                    isNearbyLink(trimmed) -> {
+                        // Reaching the other device can take a few seconds.
+                        message = getString(Res.string.nearby_receiving)
+                        receiveNearby(trimmed)
+                            .mapCatching { ProfileConfigCodec.fromText(it.decodeToString()).getOrThrow() }
+                    }
                     trimmed.startsWith("{") -> ProfileConfigCodec.fromJson(trimmed)
                     else -> ProfileConfigCodec.fromText(trimmed)
                 }
             parsed.fold(
                 onSuccess = {
                     message = null
-                    result = sharing.import(it)
+                    arrived = it to receivedSetup(container, it)
                 },
                 onFailure = { message = it.message ?: getString(Res.string.share_not_setup) },
             )
@@ -95,35 +114,45 @@ internal fun SharingPage(
         rememberSetupFileSaver { saved ->
             scope.launch { message = getString(if (saved) Res.string.share_saved else Res.string.share_save_failed) }
         }
+    // Opening and saving files go to another app's screen; an errand keeps the app lock from closing this page
+    // meanwhile. Scanning stays in the app.
+    val errand = container.appLock::onErrand
     val opener = rememberSetupFileOpener(::importText)
     val scanner =
         rememberQrScanner { scanned ->
             if (scanned == null) scope.launch { message = getString(Res.string.share_no_code) } else importText(scanned)
         }
 
+    val incomingLink by container.incomingLinks.pending.collectAsStateWithLifecycle()
+    incomingLink?.let { link ->
+        IncomingLinkDialog(
+            host = nearbyHostOf(link) ?: link,
+            onReceive = {
+                container.incomingLinks.clear()
+                importText(link)
+            },
+            onCancel = container.incomingLinks::clear,
+        )
+    }
+
     SharingScreen(
         qrText = qrText,
         message = message,
         result = result,
+        received = arrived?.second,
         onOpenMenu = onOpenMenu,
         nearby = {
             NearbyCard(
-                link = offer?.link,
-                state = offerState?.value,
+                sending = sending,
                 includeTokens = includeTokens,
-                onIncludeTokens = { includeTokens = it },
-                onStart = {
-                    scope.launch {
-                        offer?.stop()
-                        val payload = ProfileConfigCodec.toText(sharing.export(includeTokens)).encodeToByteArray()
-                        offer =
-                            withContext(Dispatchers.Default) { offerNearby(payload, container.scope) }
-                                .onFailure { message = it.message }
-                                .getOrNull()
-                    }
+                onIncludeTokens = {
+                    includeTokens = it
+                    // The code on screen must carry what the switch says.
+                    sender.start(it)
                 },
-                onStop = { offer?.stop() },
-                onCopyLink = { offer?.link?.let(copier::copy) },
+                onRestart = { sender.start(includeTokens) },
+                onStop = sender::stop,
+                onCopyLink = { (sending as? NearbySending.Waiting)?.link?.let(copier::copy) },
             )
         },
         actions =
@@ -131,6 +160,7 @@ internal fun SharingPage(
                 override fun saveFile() {
                     scope.launch {
                         val config = sharing.export(includeTokens = false)
+                        errand()
                         saver("dache-${config.name.ifBlank { "profile" }}.json", ProfileConfigCodec.toJson(config))
                     }
                 }
@@ -144,7 +174,10 @@ internal fun SharingPage(
 
                 override fun scan() = scanner()
 
-                override fun openFile() = opener()
+                override fun openFile() {
+                    errand()
+                    opener()
+                }
 
                 override fun importText(text: String) = importText(text as String?)
 
@@ -152,9 +185,34 @@ internal fun SharingPage(
 
                 override fun openPlugins() = open(Destination.Plugins)
 
+                override fun importReceived(target: ImportTarget) {
+                    val config = arrived?.first ?: return
+                    arrived = null
+                    scope.launch {
+                        runCatching { sharing.import(config, target) }
+                            .onSuccess { result = it }
+                            .onFailure { message = it.message ?: getString(Res.string.share_not_setup) }
+                    }
+                }
+
+                override fun cancelReceived() {
+                    arrived = null
+                }
+
                 override fun dismissResult() {
                     result = null
                 }
             },
     )
+}
+
+/** [config] with this device's profiles to choose from, and the name a new profile for it would get here. */
+private suspend fun receivedSetup(
+    container: AppContainer,
+    config: ProfileConfig,
+): ReceivedSetup {
+    val default = getString(Res.string.profile_default)
+    val profiles = container.accountRepository.profiles.first().all
+    val name = config.name.ifBlank { default }
+    return ReceivedSetup(name, uniqueName(name, profiles.map { it.name.ifBlank { default } }.toSet()), profiles)
 }

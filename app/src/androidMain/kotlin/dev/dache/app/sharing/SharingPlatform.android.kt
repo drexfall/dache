@@ -11,9 +11,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.platform.LocalContext
-import com.google.mlkit.vision.barcode.common.Barcode
-import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
-import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
 import java.io.ByteArrayOutputStream
 import java.io.IOException
 
@@ -43,23 +40,6 @@ actual fun rememberSetupFileSaver(onSaved: (Boolean) -> Unit): (fileName: String
     return { fileName, text ->
         pending[0] = text
         launcher.launch(fileName)
-    }
-}
-
-/** Google's code scanner: it opens its own camera screen, so the app never asks for the camera. */
-@Composable
-actual fun rememberQrScanner(onScanned: (String?) -> Unit): () -> Unit {
-    val context = LocalContext.current
-    val callback = rememberUpdatedState(onScanned)
-    return remember(context) {
-        {
-            val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-            GmsBarcodeScanning
-                .getClient(context, options)
-                .startScan()
-                .addOnSuccessListener { callback.value(it.rawValue) }
-                .addOnFailureListener { callback.value(null) }
-        }
     }
 }
 

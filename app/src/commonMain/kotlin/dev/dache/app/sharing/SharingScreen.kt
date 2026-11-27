@@ -28,6 +28,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import dev.dache.app.profiles.profileName
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.share_connect
 import dev.dache.app.resources.share_copy_text
@@ -64,6 +65,12 @@ interface SharingActions {
 
     fun importText(text: String)
 
+    /** Puts the setup that arrived where [target] says. */
+    fun importReceived(target: ImportTarget)
+
+    /** Drops the setup that arrived without importing it. */
+    fun cancelReceived()
+
     /** Opens the add-account form for [account]'s provider, to enter its token. */
     fun connect(account: SharedAccount)
 
@@ -74,8 +81,8 @@ interface SharingActions {
 
 /**
  * Sharing the active profile's setup and importing someone else's. [qrText] is the setup as a QR code carries
- * it, null while it's made; [message] says how the last action went. [result] is the last import's, shown until
- * dismissed.
+ * it, null while it's made; [message] says how the last action went. [received] is a setup that arrived and waits
+ * to be told where it goes; [result] is the last import's, shown until dismissed.
  */
 @Composable
 fun SharingScreen(
@@ -85,6 +92,7 @@ fun SharingScreen(
     actions: SharingActions,
     onOpenMenu: (() -> Unit)?,
     nearby: (@Composable () -> Unit)? = null,
+    received: ReceivedSetup? = null,
 ) {
     PageScaffold(
         title = stringResource(Res.string.share_title),
@@ -99,6 +107,7 @@ fun SharingScreen(
         ImportCard(actions)
         message?.let { Text(it, style = MaterialTheme.typography.bodyMedium) }
     }
+    received?.let { ImportChoiceDialog(it, actions::importReceived, actions::cancelReceived) }
     result?.let { ImportResultDialog(it, actions) }
 }
 
@@ -200,7 +209,7 @@ private fun ImportResultDialog(
 ) {
     AlertDialog(
         onDismissRequest = actions::dismissResult,
-        title = { Text(stringResource(Res.string.share_imported, result.profile.name)) },
+        title = { Text(stringResource(Res.string.share_imported, profileName(result.profile))) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (result.needsToken.isNotEmpty()) {

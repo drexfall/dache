@@ -80,4 +80,20 @@ class ProfileSwitcherTest {
 
         assertEquals("Clients", profiles().active.name)
     }
+
+    @Test
+    fun theMenuOpensSharingForTheActiveProfile() {
+        var shared = 0
+        rule.setContent {
+            TestHost {
+                ProfileSwitcher(Profiles(), accountCount = 0, actions = ProfileActions.None, onShareProfile = { shared++ })
+            }
+        }
+
+        rule.onNodeWithContentDescription("Profile: Default").performClick()
+        rule.onNodeWithText("Share profile").performClick()
+
+        assertEquals(1, shared)
+        rule.onNodeWithText("Share profile").assertDoesNotExist()
+    }
 }
