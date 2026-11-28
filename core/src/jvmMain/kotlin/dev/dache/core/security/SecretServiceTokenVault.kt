@@ -5,14 +5,19 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.util.concurrent.TimeUnit
+import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 
 /**
  * Stores tokens in the desktop keyring (GNOME Keyring, KWallet) through libsecret's `secret-tool`.
  * The token is passed on stdin, never on the command line, so it does not show up in process listings.
- * Running without a keyring is not supported: [put] fails with [VaultUnavailableException].
+ * Running without a keyring is not supported: [put] fails with [VaultUnavailableException]. So does any call that
+ * takes longer than [timeout], such as an unlock prompt nobody answers.
  */
 class SecretServiceTokenVault(
     private val secretTool: String = "secret-tool",
+    private val timeout: Duration = 2.minutes,
 ) : TokenVault {
     override suspend fun put(
         key: TokenKey,
@@ -63,8 +68,17 @@ class SecretServiceTokenVault(
             // Drain both pipes concurrently so a chatty stderr can't block the process.
             coroutineScope {
                 val stderr = async { process.errorStream.bufferedReader().use { it.readText() } }
-                val stdout = process.inputStream.bufferedReader().use { it.readText() }
-                ProcessResult(process.waitFor(), stdout, stderr.await().trim())
+                val stdout = async { process.inputStream.bufferedReader().use { it.readText() } }
+                // A locked keyring asks the user to unlock it, which can take a while, but never wait forever.
+                if (!process.waitFor(timeout.inWholeMilliseconds, TimeUnit.MILLISECONDS)) {
+                    // Children first, while they can still be found, so nothing keeps the pipes open.
+                    process.descendants().forEach { it.destroyForcibly() }
+                    process.destroyForcibly().waitFor()
+                    throw VaultUnavailableException(
+                        "secret-tool did not answer within $timeout; is the keyring locked?",
+                    )
+                }
+                ProcessResult(process.exitValue(), stdout.await(), stderr.await().trim())
             }
         }
 

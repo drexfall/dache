@@ -51,4 +51,18 @@ class HeadlessAlertStoreTest {
             store.setAlertStates(mapOf("work" to ProfileAlertState()))
             assertNull(store.legacyReported(), "written over by the first check")
         }
+
+    @Test
+    fun aFileCutShortReadsAsNoStatesAndIsWrittenOver() =
+        runTest {
+            val store = HeadlessAlertStore(app, file)
+            store.setAlertStates(mapOf("work" to ProfileAlertState(setOf("a"))))
+            file.writeText(file.readText().dropLast(5))
+
+            assertEquals(emptyMap(), store.alertStates())
+
+            val states = mapOf("home" to ProfileAlertState(setOf("b")))
+            store.setAlertStates(states)
+            assertEquals(states, store.alertStates())
+        }
 }

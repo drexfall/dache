@@ -12,6 +12,7 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 
 /** Runs the vault against a shell script that mimics `secret-tool` with one file per attribute set. */
 class SecretServiceTokenVaultTest {
@@ -61,6 +62,15 @@ class SecretServiceTokenVaultTest {
             val error = assertFailsWith<VaultUnavailableException> { vault.put(key, "fake-token-123") }
             assertTrue("Cannot autolaunch D-Bus" in error.message.orEmpty())
             assertFalse("fake-token-123" in error.message.orEmpty())
+        }
+
+    @Test
+    fun aKeyringThatNeverAnswersTimesOut() =
+        runTest {
+            val vault = SecretServiceTokenVault(fakeSecretTool("exec sleep 30"), timeout = 1.seconds)
+
+            val error = assertFailsWith<VaultUnavailableException> { vault.put(key, "fake-token-123") }
+            assertTrue("did not answer" in error.message.orEmpty())
         }
 
     @Test

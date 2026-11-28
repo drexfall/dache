@@ -98,4 +98,12 @@ class KeyAttestationTest {
         assertNull(KeyAttestation.rootOfTrust(good.copyOf(good.size - 5)))
         assertNull(KeyAttestation.rootOfTrust(byteArrayOf(0x04, 0x84.toByte(), 0x7F, 0x7F, 0x7F, 0x7F)))
     }
+
+    @Test
+    fun anEmptyDeviceLockedGivesNothing() {
+        val emptyBoolean = tlv(tag(0x01))
+        val root = tlv(tag(0xBF, 0x85, 0x40), sequence(octets(32), emptyBoolean, enumerated(0), octets(32)))
+
+        assertNull(KeyAttestation.rootOfTrust(extension(1, sequence(root))))
+    }
 }

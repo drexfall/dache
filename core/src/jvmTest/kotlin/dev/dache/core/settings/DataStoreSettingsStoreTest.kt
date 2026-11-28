@@ -126,4 +126,33 @@ class DataStoreSettingsStoreTest {
             store.keepProfiles(setOf("home"))
             assertEquals(shared, store.alertSettings("work").first(), "a deleted profile's own settings are gone")
         }
+
+    @Test
+    fun storedValuesThatDoNotReadLoseOnlyTheEntriesThatDoNot() =
+        runTest {
+            val file = Files.createTempDirectory("dache-settings").resolve("settings.preferences_pb").toString()
+            val dataStore = PreferenceDataStoreFactory.createWithPath(produceFile = { file.toPath() })
+            dataStore.edit {
+                it[stringPreferencesKey("alerts_by_profile")] =
+                    """{"work":{"enabled":true,"intervalMinutes":30},"home":{"enabled":"maybe"}}"""
+                it[stringPreferencesKey("alert_states")] = "{\"work\":"
+                it[stringPreferencesKey("write_log")] = "[5]"
+            }
+            val store = DataStoreSettingsStore(dataStore)
+
+            assertEquals(AlertSettings(enabled = true, intervalMinutes = 30), store.alertSettings("work").first())
+            assertEquals(AlertSettings(), store.alertSettings("home").first(), "falls back to the shared settings")
+            assertEquals(emptyMap(), store.alertStates())
+            assertEquals(emptyList(), store.entries.first())
+        }
+
+    @Test
+    fun aFileThatIsNotPreferencesStartsOverFromTheDefaults() =
+        runTest {
+            val file = Files.createTempDirectory("dache-settings").resolve("settings.preferences_pb")
+            // A length-delimited field that claims more bytes than there are.
+            Files.write(file, byteArrayOf(0x0A, 0x7F, 0x01))
+
+            assertTrue(DataStoreSettingsStore.create(file.toString()).confirmExternalLinks.first())
+        }
 }

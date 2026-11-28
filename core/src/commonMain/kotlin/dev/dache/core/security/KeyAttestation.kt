@@ -52,7 +52,7 @@ object KeyAttestation {
         return tagged?.let { explicit ->
             val fields = Der(Der(explicit.value).next().value).all()
             RootOfTrust(
-                deviceLocked = fields[DEVICE_LOCKED].value.single().toInt() != 0,
+                deviceLocked = fields[DEVICE_LOCKED].boolean(),
                 verifiedBootState = VerifiedBootState.entries[fields[VERIFIED_BOOT_STATE].int()],
             )
         }
@@ -76,6 +76,12 @@ internal class Der(
         val tag: Int,
         val value: ByteArray,
     ) {
+        /** A BOOLEAN, which DER encodes in exactly one byte. */
+        fun boolean(): Boolean {
+            require(value.size == 1) { "boolean not one byte" }
+            return value[0].toInt() != 0
+        }
+
         /** A small INTEGER or ENUMERATED. */
         fun int(): Int {
             require(value.size in 1..Int.SIZE_BYTES) { "integer too long" }

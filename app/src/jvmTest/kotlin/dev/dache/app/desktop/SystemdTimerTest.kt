@@ -5,6 +5,7 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -18,6 +19,7 @@ class SystemdTimerTest {
             failWith?.let { 1 to it } ?: (0 to "")
         }
     private val timer = SystemdTimer(dir, listOf("/opt/Dache 1.0/dache.AppImage"), runner)
+    private val isWindows = System.getProperty("os.name").startsWith("Windows")
 
     @Test
     fun turningChecksOnWritesAndEnablesTheTimer() {
@@ -25,6 +27,7 @@ class SystemdTimerTest {
 
         val service = dir.resolve("dache-check.service").readText()
         assertTrue("ExecStart=\"/opt/Dache 1.0/dache.AppImage\" --check" in service, service)
+        assertTrue("TimeoutStartSec=10min" in service, service)
         assertTrue("OnUnitActiveSec=30min" in dir.resolve("dache-check.timer").readText())
         assertTrue(listOf("systemctl", "--user", "enable", "--now", "dache-check.timer") in commands)
     }
@@ -56,7 +59,34 @@ class SystemdTimerTest {
 
     @Test
     fun quotingEscapesSpecifiersAndQuotes() {
-        assertEquals("\"a \\\"b\\\" 100%%\"", SystemdTimer.quote("a \"b\" 100%"))
+        assertEquals("\"a \\\"b\\\" 100%% \$\$HOME\"", SystemdTimer.quote("a \"b\" 100% \$HOME"))
+    }
+
+    @Test
+    fun aPathWithANewlineIsRefusedBeforeAnythingIsWritten() {
+        val broken = SystemdTimer(dir, listOf("/opt/Dache\nExecStartPre=/bin/evil"), runner)
+
+        assertNotNull(broken.apply(AlertSchedule(enabled = true)))
+        assertFalse(dir.resolve("dache-check.service").exists())
+        assertTrue(commands.isEmpty())
+    }
+
+    @Test
+    fun aCommandThatOutlivesItsTimeoutIsKilledAndFails() {
+        if (isWindows) return
+        val started = System.nanoTime()
+
+        val (code, output) = CommandRunner.system(timeoutSeconds = 1).run(listOf("sleep", "30"))
+
+        assertEquals(-1, code, output)
+        assertTrue(System.nanoTime() - started < 20_000_000_000L, "returned before sleep finished")
+    }
+
+    @Test
+    fun aCommandsExitCodeAndOutputAreReturned() {
+        if (isWindows) return
+
+        assertEquals(3 to "hi\n", CommandRunner.system(timeoutSeconds = 10).run(listOf("sh", "-c", "echo hi; exit 3")))
     }
 
     @Test

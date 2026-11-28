@@ -10,6 +10,7 @@ import kotlinx.serialization.json.Json
 import okio.FileSystem
 import okio.IOException
 import okio.Path
+import kotlin.random.Random
 
 /**
  * A directory of small JSON files, one per key: `<key>.json`. Reads are synchronous and forgiving, since they
@@ -55,9 +56,15 @@ class JsonDirectory(
     ) = withContext(io) {
         val path = fileFor(key)
         fileSystem.createDirectories(dir)
-        val tmp = dir / "${path.name}.tmp"
-        fileSystem.write(tmp) { writeUtf8(json.encodeToString(serializer, value)) }
-        fileSystem.atomicMove(tmp, path)
+        // The app and the headless check can write the same directory at once, so each write has its own temp.
+        val tmp = dir / "${path.name}.${Random.nextLong().toULong().toString(TEMP_RADIX)}.tmp"
+        try {
+            fileSystem.write(tmp) { writeUtf8(json.encodeToString(serializer, value)) }
+            fileSystem.atomicMove(tmp, path)
+        } finally {
+            // Gone already after the move; left behind only when the write or the move failed.
+            runCatching { fileSystem.delete(tmp, mustExist = false) }
+        }
     }
 
     /** Deletes [key]'s file, if there is one; nothing else. */
@@ -99,6 +106,7 @@ class JsonDirectory(
 
     companion object {
         private const val SUFFIX = ".json"
+        private const val TEMP_RADIX = 36
 
         /** Keys are account ids (UUIDs) or fixed names; anything else is kept out of file names. */
         fun safe(key: String): String = key.filter { it.isLetterOrDigit() || it == '-' || it == '_' }

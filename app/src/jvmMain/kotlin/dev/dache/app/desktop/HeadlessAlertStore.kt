@@ -7,6 +7,9 @@ import dev.dache.core.alerts.alertStatesSerializer
 import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.json.Json
 import java.io.File
+import java.nio.file.AtomicMoveNotSupportedException
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 /**
  * The headless check's alert state. Settings come from the app's store, which only the app writes; what each
@@ -28,15 +31,25 @@ class HeadlessAlertStore(
         settings: AlertSettings,
     ) = this.settings.setAlertSettings(profileId, settings)
 
+    /** Empty when the file can't be read, such as one cut short; the next check writes a whole one over it. */
     override suspend fun alertStates(): Map<String, ProfileAlertState> =
-        text()?.takeIf(::isStates)?.let { json.decodeFromString(alertStatesSerializer, it) }.orEmpty()
+        text()
+            ?.takeIf(::isStates)
+            ?.let { runCatching { json.decodeFromString(alertStatesSerializer, it) }.getOrNull() }
+            .orEmpty()
 
     override suspend fun setAlertStates(states: Map<String, ProfileAlertState>) {
-        val temp = File(file.parentFile, file.name + ".tmp")
-        temp.writeText(json.encodeToString(alertStatesSerializer, states))
-        if (!temp.renameTo(file)) {
-            file.writeText(temp.readText())
-            temp.delete()
+        val temp = File(file.parentFile, file.name + ".tmp").toPath()
+        try {
+            Files.writeString(temp, json.encodeToString(alertStatesSerializer, states))
+            // File.renameTo fails on Windows whenever the target exists; Files.move replaces it in one step.
+            try {
+                Files.move(temp, file.toPath(), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE)
+            } catch (_: AtomicMoveNotSupportedException) {
+                Files.move(temp, file.toPath(), StandardCopyOption.REPLACE_EXISTING)
+            }
+        } finally {
+            Files.deleteIfExists(temp)
         }
     }
 

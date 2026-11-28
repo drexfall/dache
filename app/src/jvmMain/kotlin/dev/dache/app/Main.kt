@@ -45,6 +45,9 @@ import okio.Path.Companion.toOkioPath
 import org.jetbrains.compose.resources.stringResource
 import java.awt.Dimension
 import java.io.File
+import java.io.IOException
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import kotlin.system.exitProcess
 
 /** `--check` runs one background check without a window, for the system's scheduler; otherwise the app starts. */
@@ -52,7 +55,7 @@ fun main(args: Array<String>) {
     val headless = "--check" in args
     val platform = DesktopPlatform.current()
     val dataDir = platform.dataDir
-    dataDir.mkdirs()
+    makePrivateDir(dataDir)
     val container =
         AppContainer(
             vault = platform.vault,
@@ -98,6 +101,21 @@ fun main(args: Array<String>) {
             window.minimumSize = Dimension(MIN_WIDTH, MIN_HEIGHT)
             DacheApp(container, backgroundChecks = backgroundChecks, backRequests = backRequests)
         }
+    }
+}
+
+/**
+ * Creates [dir], open to its owner only on POSIX systems: tokens live in the keyring there, but account names,
+ * snapshots and settings are no one else's business either. On Windows the user profile's own ACLs apply.
+ */
+private fun makePrivateDir(dir: File) {
+    dir.mkdirs()
+    try {
+        Files.setPosixFilePermissions(dir.toPath(), PosixFilePermissions.fromString("rwx------"))
+    } catch (_: UnsupportedOperationException) {
+        // Not a POSIX file system.
+    } catch (_: IOException) {
+        // A folder someone else owns, say; the app works without it, as it did before.
     }
 }
 

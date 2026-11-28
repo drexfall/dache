@@ -1,10 +1,12 @@
 package dev.dache.core.settings
 
 import androidx.datastore.core.DataStore
+import androidx.datastore.core.handlers.ReplaceFileCorruptionHandler
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.emptyPreferences
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.core.stringSetPreferencesKey
@@ -20,9 +22,11 @@ import dev.dache.core.security.IntegrityWarningSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
+import kotlinx.serialization.KSerializer
 import kotlinx.serialization.builtins.ListSerializer
-import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
 import okio.Path.Companion.toPath
 
 /** Non-secret user preferences. */
@@ -122,7 +126,7 @@ class DataStoreSettingsStore(
     }
 
     private fun alertsByProfile(prefs: Preferences): Map<String, AlertSettings> =
-        prefs[ALERTS_BY_PROFILE]?.let { alertJson.decodeFromString(alertSettingsSerializer, it) }.orEmpty()
+        alertJson.readEachValue(prefs[ALERTS_BY_PROFILE], AlertSettings.serializer())
 
     private fun sharedAlertSettings(prefs: Preferences): AlertSettings =
         AlertSettings.fromKinds(
@@ -134,10 +138,7 @@ class DataStoreSettingsStore(
         )
 
     override suspend fun alertStates(): Map<String, ProfileAlertState> =
-        dataStore.data
-            .first()[ALERT_STATES]
-            ?.let { alertJson.decodeFromString(alertStatesSerializer, it) }
-            .orEmpty()
+        alertJson.readEachValue(dataStore.data.first()[ALERT_STATES], ProfileAlertState.serializer())
 
     override suspend fun setAlertStates(states: Map<String, ProfileAlertState>) {
         dataStore.edit {
@@ -150,11 +151,11 @@ class DataStoreSettingsStore(
     override suspend fun legacyReported(): Set<String>? = dataStore.data.first()[REPORTED_ALERTS]
 
     override val entries: Flow<List<WriteLogEntry>> =
-        dataStore.data.map { prefs -> prefs[WRITE_LOG]?.let { logJson.decodeFromString(logSerializer, it) }.orEmpty() }
+        dataStore.data.map { prefs -> logJson.readEach(prefs[WRITE_LOG], WriteLogEntry.serializer()) }
 
     override suspend fun append(entry: WriteLogEntry) {
         dataStore.edit { prefs ->
-            val current = prefs[WRITE_LOG]?.let { logJson.decodeFromString(logSerializer, it) }.orEmpty()
+            val current = logJson.readEach(prefs[WRITE_LOG], WriteLogEntry.serializer())
             prefs[WRITE_LOG] =
                 logJson.encodeToString(logSerializer, (listOf(entry) + current).take(WriteLog.MAX_ENTRIES))
         }
@@ -182,8 +183,40 @@ class DataStoreSettingsStore(
         private val LOCK_TIMEOUT = stringPreferencesKey("app_lock_timeout")
         private val HIDE_WIDGET_DETAILS = booleanPreferencesKey("hide_widget_details")
 
-        /** [path] must end in `.preferences_pb` and must not be shared with another DataStore. */
+        /**
+         * [path] must end in `.preferences_pb` and must not be shared with another DataStore. A file that no longer
+         * reads starts over from the defaults rather than stopping the app from starting.
+         */
         fun create(path: String): DataStoreSettingsStore =
-            DataStoreSettingsStore(PreferenceDataStoreFactory.createWithPath(produceFile = { path.toPath() }))
+            DataStoreSettingsStore(
+                PreferenceDataStoreFactory.createWithPath(
+                    corruptionHandler = ReplaceFileCorruptionHandler { emptyPreferences() },
+                    produceFile = { path.toPath() },
+                ),
+            )
     }
+}
+
+/**
+ * Every element of the JSON array in [text] that reads as [serializer]'s; empty when [text] isn't an array. One
+ * entry that doesn't read, such as a newer build's, is skipped rather than stopping the app from starting.
+ */
+private fun <T> Json.readEach(
+    text: String?,
+    serializer: KSerializer<T>,
+): List<T> {
+    val elements = text?.let { runCatching { parseToJsonElement(it).jsonArray }.getOrNull() }.orEmpty()
+    return elements.mapNotNull { runCatching { decodeFromJsonElement(serializer, it) }.getOrNull() }
+}
+
+/** Every value of the JSON object in [text] that reads as [serializer]'s, by key; empty when it isn't an object. */
+private fun <T> Json.readEachValue(
+    text: String?,
+    serializer: KSerializer<T>,
+): Map<String, T> {
+    val entries = text?.let { runCatching { parseToJsonElement(it).jsonObject }.getOrNull() }.orEmpty()
+    return entries
+        .mapNotNull { (key, value) ->
+            runCatching { decodeFromJsonElement(serializer, value) }.getOrNull()?.let { key to it }
+        }.toMap()
 }

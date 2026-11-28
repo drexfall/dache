@@ -3,6 +3,7 @@ package dev.dache.app.desktop
 import dev.dache.core.alerts.AlertSchedule
 import java.io.File
 import java.io.IOException
+import java.nio.file.Files
 import java.util.concurrent.TimeUnit
 
 /** Runs a command and returns its exit code with whatever it printed. */
@@ -10,17 +11,39 @@ fun interface CommandRunner {
     fun run(command: List<String>): Pair<Int, String>
 
     companion object {
-        val System =
+        val System = system(TIMEOUT_SECONDS)
+
+        /**
+         * Output goes to a file rather than a pipe, so a command that never exits, or leaves a child holding its
+         * output open, can't block past [timeoutSeconds]. A command that runs out of time is killed and fails.
+         */
+        internal fun system(timeoutSeconds: Long) =
             CommandRunner { command ->
                 try {
-                    val process = ProcessBuilder(command).redirectErrorStream(true).start()
-                    val output = process.inputStream.bufferedReader().readText()
-                    if (!process.waitFor(TIMEOUT_SECONDS, TimeUnit.SECONDS)) process.destroy()
-                    process.exitValue() to output
+                    val output = Files.createTempFile("dache-command", ".log").toFile()
+                    try {
+                        runWithin(command, output, timeoutSeconds)
+                    } finally {
+                        output.delete()
+                    }
                 } catch (e: IOException) {
                     -1 to (e.message ?: "could not run ${command.first()}")
                 }
             }
+
+        private fun runWithin(
+            command: List<String>,
+            output: File,
+            timeoutSeconds: Long,
+        ): Pair<Int, String> {
+            val process = ProcessBuilder(command).redirectErrorStream(true).redirectOutput(output).start()
+            process.outputStream.close()
+            if (!process.waitFor(timeoutSeconds, TimeUnit.SECONDS)) {
+                process.destroyForcibly().waitFor()
+                return -1 to "${command.first()} did not finish within $timeoutSeconds seconds"
+            }
+            return process.exitValue() to output.readText()
+        }
 
         private const val TIMEOUT_SECONDS = 30L
     }
@@ -46,8 +69,14 @@ class SystemdTimer(
         if (schedule.enabled) install(schedule.intervalMinutes) else uninstall()
 
     private fun install(minutes: Int): String? {
+        val unit =
+            try {
+                serviceUnit()
+            } catch (e: IllegalArgumentException) {
+                return e.message
+            }
         unitDir.mkdirs()
-        service.writeText(serviceUnit())
+        service.writeText(unit)
         timer.writeText(timerUnit(minutes))
         return systemctl("daemon-reload") ?: systemctl("enable", "--now", "$NAME.timer")
             ?: systemctl("restart", "$NAME.timer")
@@ -74,6 +103,7 @@ class SystemdTimer(
         |
         |[Service]
         |Type=oneshot
+        |TimeoutStartSec=10min
         |ExecStart=${launcher.joinToString(" ") { quote(it) }} --check
         |
         """.trimMargin()
@@ -98,9 +128,20 @@ class SystemdTimer(
     companion object {
         const val NAME = "dache-check"
 
-        /** systemd's quoting: wrap in double quotes, escape backslashes, quotes and `%` specifiers. */
-        fun quote(arg: String): String =
-            "\"" + arg.replace("\\", "\\\\").replace("\"", "\\\"").replace("%", "%%") + "\""
+        /**
+         * systemd's quoting: wrap in double quotes, escape backslashes, quotes, `%` specifiers and `$` variables.
+         * A control character, such as a newline, would end or garble the line, so it is refused.
+         */
+        fun quote(arg: String): String {
+            require(arg.none { it.isISOControl() }) { "dache's path has a control character systemd can't run" }
+            val escaped =
+                arg
+                    .replace("\\", "\\\\")
+                    .replace("\"", "\\\"")
+                    .replace("%", "%%")
+                    .replace("$", "$$")
+            return "\"$escaped\""
+        }
 
         /**
          * How to start this dache again: the AppImage, the packaged launcher, or the running JVM with its class path.
