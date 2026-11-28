@@ -54,7 +54,7 @@ interface NotificationAccess {
     /** Asks if needed; true once notifications are allowed. */
     suspend fun request(): Boolean
 
-    /** The system page where the user turns Dache's notifications back on. */
+    /** The system page where the user turns dache's notifications back on. */
     fun openSettings()
 }
 

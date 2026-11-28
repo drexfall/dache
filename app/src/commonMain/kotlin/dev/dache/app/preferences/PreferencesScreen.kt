@@ -21,7 +21,7 @@ import org.jetbrains.compose.resources.stringResource
 
 /**
  * What applies on this device whichever profile is active: asking before links open, the platform's security
- * settings ([securityCard], e.g. the app lock), and the writes Dache has sent ([writeLog], newest first).
+ * settings ([securityCard], e.g. the app lock), and the writes dache has sent ([writeLog], newest first).
  */
 @Composable
 fun PreferencesScreen(

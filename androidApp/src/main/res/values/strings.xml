@@ -2,17 +2,17 @@
     <string name="app_name">Dache</string>
     <string name="link_not_nearby">There’s no Dache nearby link in that.</string>
 
-    <string name="widget_summary_name">Dache status</string>
+    <string name="widget_summary_name">dache status</string>
     <string name="widget_summary_description">Failing deploys, down monitors, expiring domains and failed CI runs at a glance.</string>
-    <string name="widget_deploys_name">Dache deploys</string>
+    <string name="widget_deploys_name">dache deploys</string>
     <string name="widget_deploys_description">Latest deploy status for every site and project.</string>
-    <string name="widget_monitors_name">Dache monitors</string>
+    <string name="widget_monitors_name">dache monitors</string>
     <string name="widget_monitors_description">Up and down status of your uptime monitors.</string>
 
     <string name="widget_title_status">Status</string>
     <string name="widget_title_deploys">Deploys</string>
     <string name="widget_title_monitors">Monitors</string>
-    <string name="widget_empty">Open Dache to connect an account.</string>
+    <string name="widget_empty">Open dache to connect an account.</string>
     <string name="widget_none">Nothing to show yet.</string>
     <string name="widget_all_good">All good</string>
     <string name="widget_updated">Updated %1$s</string>
@@ -34,7 +34,7 @@
     <string name="status_down">✕ Down</string>
     <string name="status_paused">– Paused</string>
 
-    <string name="lock_prompt_title">Unlock Dache</string>
+    <string name="lock_prompt_title">Unlock dache</string>
     <string name="alerts_channel">Alerts</string>
     <string name="alerts_channel_description">Failed deploys, monitors going down and failed CI runs found by background checks.</string>
     <plurals name="alerts_summary">

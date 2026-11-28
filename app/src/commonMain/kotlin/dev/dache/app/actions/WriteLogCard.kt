@@ -26,7 +26,7 @@ import dev.dache.core.actions.WriteLogEntry
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.Instant
 
-/** The latest writes Dache sent, kept on this device only. */
+/** The latest writes dache sent, kept on this device only. */
 @Composable
 fun WriteLogCard(entries: List<WriteLogEntry>) {
     val status = LocalStatusColors.current
