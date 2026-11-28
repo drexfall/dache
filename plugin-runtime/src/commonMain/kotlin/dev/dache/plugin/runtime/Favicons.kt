@@ -188,6 +188,9 @@ internal class Favicons(
 
     companion object {
         private const val MAX_REDIRECTS = 4
+
+        // A cap on one tag's length keeps a page of unclosed `<link` from making the search quadratic.
+        private const val MAX_TAG = 2048
         private const val MAX_PAGE_BYTES = 256 * 1024
         private const val RASTER_SCORE = 10_000
         private const val SVG_SCORE = 1_000
@@ -198,7 +201,7 @@ internal class Favicons(
         private const val ENOUGH = 192
         private val REDIRECTS = setOf(301, 302, 303, 307, 308)
         private val iconRels = setOf("icon", "apple-touch-icon", "apple-touch-icon-precomposed")
-        private val linkTag = Regex("<link\\b[^>]*>", RegexOption.IGNORE_CASE)
+        private val linkTag = Regex("<link\\b[^>]{0,$MAX_TAG}>", RegexOption.IGNORE_CASE)
         private val attribute = Regex("([a-zA-Z-]+)\\s*=\\s*(?:\"([^\"]*)\"|'([^']*)'|([^\\s\"'>]+))")
     }
 }

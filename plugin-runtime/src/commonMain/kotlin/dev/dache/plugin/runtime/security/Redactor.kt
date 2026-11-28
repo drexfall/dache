@@ -4,6 +4,8 @@ import dev.dache.plugin.api.AuthSpec
 import io.ktor.http.Headers
 import io.ktor.http.Url
 import io.ktor.http.decodeURLPart
+import io.ktor.http.encodeURLParameter
+import io.ktor.http.encodeURLQueryComponent
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -23,7 +25,15 @@ internal class Redactor(
         SENSITIVE_HEADERS + listOfNotNull((auth as? AuthSpec.Header)?.name?.lowercase())
     private val sensitiveParams = SENSITIVE_NAMES + listOfNotNull((auth as? AuthSpec.Query)?.name?.lowercase())
 
-    fun text(value: String): String = if (secret.isEmpty()) value else value.replace(secret, MASK)
+    // The token as is and as a URL would carry it, such as a next link echoed in a body; longest first, so a
+    // shorter form can't mask part of a longer one and leave the rest.
+    private val forms =
+        listOf(secret, secret.encodeURLParameter(), secret.encodeURLQueryComponent())
+            .filter { it.isNotEmpty() }
+            .distinct()
+            .sortedByDescending { it.length }
+
+    fun text(value: String): String = forms.fold(value) { masked, form -> masked.replace(form, MASK) }
 
     /** A readable, decoded form of [url] for logs, so an encoded token can't slip past the mask. */
     fun url(url: Url): String {

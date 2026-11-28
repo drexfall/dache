@@ -10,13 +10,17 @@ import io.ktor.http.HttpHeaders
  * Requests are built without the secret, so nothing upstream (URL building, logging) can ever see it.
  */
 internal object AuthInjector {
-    /** @throws ProviderError.Unauthorized if [secret] contains control characters, e.g. a pasted newline. */
+    /**
+     * @throws ProviderError.Unauthorized if [secret] has anything but printable ASCII, e.g. a pasted newline or a
+     * zero-width space: no provider issues such tokens, and the HTTP client would reject the header with its value
+     * in the error message.
+     */
     fun inject(
         request: HttpRequestBuilder,
         auth: AuthSpec,
         secret: String,
     ) {
-        if (secret.isEmpty() || secret.any { it.isISOControl() }) throw ProviderError.Unauthorized()
+        if (secret.isEmpty() || secret.any { it !in '!'..'~' }) throw ProviderError.Unauthorized()
         when (auth) {
             AuthSpec.Bearer -> request.headers[HttpHeaders.Authorization] = "Bearer $secret"
             is AuthSpec.Header -> request.headers[auth.name] = auth.prefix + secret

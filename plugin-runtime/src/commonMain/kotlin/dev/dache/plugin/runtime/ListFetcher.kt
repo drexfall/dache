@@ -57,7 +57,9 @@ internal class CompiledList(
         item: JsonElement?,
         settings: Map<String, String>,
     ): Url? {
-        val base = url.fill(item, settings, ::encodePathSegment)
+        // Each value is checked on its own, but two side by side (`{a}{b}`) or one next to a literal dot can still
+        // make a `..` segment together, so the finished path is checked as well.
+        val base = url.fill(item, settings, ::encodePathSegment)?.takeUnless(::hasDotSegment)
         val sent = query.filterValues { value -> value.soleSetting?.let { !settings[it].isNullOrBlank() } ?: true }
         val params = sent.mapNotNull { (name, value) -> value.fill(item, settings)?.let { name to it } }
         if (base == null || params.size < sent.size) return null
@@ -75,6 +77,15 @@ internal class CompiledList(
             is Value.Record -> listOf(list.value)
             else -> throw ProviderError.Unknown(InvalidResponseException("expected a list at ${itemsPath ?: "$"}"))
         }
+
+    private fun hasDotSegment(url: String): Boolean =
+        url
+            .substringAfter("://")
+            .substringBefore('#')
+            .substringBefore('?')
+            .split('/')
+            .drop(1)
+            .any { it == "." || it == ".." }
 
     /** One whole path segment: `/`, `?` and `#` are encoded, and dot segments refused, so the path keeps its shape. */
     private fun encodePathSegment(value: String): String? =

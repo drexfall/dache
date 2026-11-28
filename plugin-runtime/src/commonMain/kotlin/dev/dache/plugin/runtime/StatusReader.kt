@@ -8,6 +8,8 @@ import dev.dache.core.model.StatusIncident
 import dev.dache.core.model.StatusLevel
 import dev.dache.plugin.api.StatusListSpec
 import dev.dache.plugin.api.StatusSpec
+import dev.dache.plugin.runtime.http.InvalidResponseException
+import dev.dache.plugin.runtime.http.MAX_BODY_BYTES
 import dev.dache.plugin.runtime.mapping.Expression
 import dev.dache.plugin.runtime.mapping.Value
 import dev.dache.plugin.runtime.mapping.asInstant
@@ -15,15 +17,17 @@ import dev.dache.plugin.runtime.mapping.asText
 import dev.dache.plugin.runtime.security.HostGuard
 import dev.dache.plugin.runtime.security.HostNotAllowedException
 import io.ktor.client.HttpClient
-import io.ktor.client.request.get
 import io.ktor.client.request.header
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.request.prepareGet
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.HttpHeaders
 import io.ktor.http.Url
 import io.ktor.http.isSuccess
+import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.CancellationException
 import kotlinx.io.IOException
+import kotlinx.io.readByteArray
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
@@ -44,6 +48,16 @@ internal class StatusReader(
     private val indicator = Expression.parse(spec.indicator)
     private val description = spec.description?.let(Expression::parse)
 
+    // Parsed once, not for every field of every component on every refresh; a big page has hundreds.
+    private val expressions: Map<String, Expression> by lazy {
+        listOfNotNull(spec.components, spec.incidents)
+            .flatMap { listOf(it.items) + it.fields.values }
+            .distinct()
+            .associateWith(Expression::parse)
+    }
+
+    private fun expression(text: String): Expression = expressions[text] ?: Expression.parse(text)
+
     suspend fun read(): ProviderStatus {
         val body = fetch()
         return ProviderStatus(
@@ -62,12 +76,16 @@ internal class StatusReader(
     private suspend fun fetch(): JsonElement {
         try {
             guard.check(url)
-            val response =
-                client.get(url) {
-                    header(HttpHeaders.Accept, ContentType.Application.Json.toString())
+            val text =
+                client.prepareGet(url) { header(HttpHeaders.Accept, ContentType.Application.Json.toString()) }.execute {
+                    if (!it.status.isSuccess()) throw ProviderError.Server(it.status.value)
+                    val bytes = it.bodyAsChannel().readRemaining(MAX_BODY_BYTES + 1L).readByteArray()
+                    if (bytes.size > MAX_BODY_BYTES) {
+                        throw ProviderError.Unknown(InvalidResponseException("status page is too large"))
+                    }
+                    bytes.decodeToString()
                 }
-            if (!response.status.isSuccess()) throw ProviderError.Server(response.status.value)
-            return Json.parseToJsonElement(response.bodyAsText())
+            return Json.parseToJsonElement(text)
         } catch (e: CancellationException) {
             throw e
         } catch (e: ProviderError) {
@@ -113,7 +131,7 @@ internal class StatusReader(
                 name = name,
                 status = field(list, "status", item),
                 impact = level(field(list, "impact", item), list.statusMap),
-                updatedAt = list.fields["updatedAt"]?.let { Expression.parse(it).evaluate(item)?.asInstant() },
+                updatedAt = list.fields["updatedAt"]?.let { expression(it).evaluate(item)?.asInstant() },
                 url = field(list, "url", item),
             )
         }
@@ -121,7 +139,7 @@ internal class StatusReader(
     private fun items(
         list: StatusListSpec,
         body: JsonElement,
-    ): List<JsonElement> = (Expression.parse(list.items).evaluate(body) as? Value.Items)?.values.orEmpty()
+    ): List<JsonElement> = (expression(list.items).evaluate(body) as? Value.Items)?.values.orEmpty()
 
     private fun field(
         list: StatusListSpec,
@@ -129,8 +147,7 @@ internal class StatusReader(
         item: JsonElement,
     ): String? =
         list.fields[name]?.let {
-            Expression
-                .parse(it)
+            expression(it)
                 .evaluate(item)
                 ?.asText()
                 ?.ifBlank { null }

@@ -67,6 +67,40 @@ class PluginHttpTest {
     )
 
     @Test
+    fun aBodyPastTheLimitIsRefusedWithoutReadingAllOfIt() =
+        runTest {
+            val huge = "[" + " ".repeat(MAX_BODY_BYTES) + "]"
+            val error = assertFailsWith<ProviderError.Unknown> { http { json(huge) }.getJson(url, emptyMap(), secret) }
+
+            assertIs<InvalidResponseException>(error.cause)
+        }
+
+    @Test
+    fun aTokenWithAnInvisibleCharacterIsNeverSent() =
+        runTest {
+            assertFailsWith<ProviderError.Unauthorized> {
+                http(AuthSpec.Header("X-Auth-Token")) { json("{}") }.getJson(url, emptyMap(), "abc\u200Bdef")
+            }
+            assertEquals(0, requests.size)
+        }
+
+    @Test
+    fun aRedirectThatIsntAUrlIsAProviderError() =
+        runTest {
+            val error =
+                assertFailsWith<ProviderError.Unknown> {
+                    http {
+                        json(
+                            "{}",
+                            HttpStatusCode.Found,
+                            mapOf(HttpHeaders.Location to "https://api.example.com:abc/"),
+                        )
+                    }.getJson(url, emptyMap(), secret)
+                }
+            assertFalse("abc" in error.message.orEmpty() + error.cause?.message.orEmpty())
+        }
+
+    @Test
     fun sendsTokenAndHeadersAndParsesJson() =
         runTest {
             val body = http { json("""{"email":"dev@example.com"}""") }.getJson(url, mapOf("X-Extra" to "1"), secret)

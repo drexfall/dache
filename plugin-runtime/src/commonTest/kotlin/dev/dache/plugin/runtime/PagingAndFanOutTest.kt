@@ -262,6 +262,23 @@ class PagingAndFanOutTest {
         }
 
     @Test
+    fun valuesThatOnlyMakeADotSegmentTogetherAreRefusedToo() =
+        runTest {
+            val joined = perAccountResource.replace("/accounts/{id}/projects", "/accounts/{id}{name}/projects")
+            val sites =
+                fetch(joined) { request ->
+                    when (request.url.encodedPath) {
+                        "/accounts" -> json("""{"result": [{"id": ".", "name": "."}, {"id": "a", "name": "1"}]}""")
+                        "/accounts/a1/projects" -> json("""{"result": ${sites("x")}}""")
+                        else -> respondError(HttpStatusCode.BadRequest)
+                    }
+                }.getOrThrow()
+
+            assertEquals(listOf("x"), sites.map { it.nativeId })
+            assertEquals(setOf("/accounts", "/accounts/a1/projects"), requests.map { it.url.encodedPath }.toSet())
+        }
+
+    @Test
     fun aParentWhoseListIsGoneHasNoItems() =
         runTest {
             val sites =

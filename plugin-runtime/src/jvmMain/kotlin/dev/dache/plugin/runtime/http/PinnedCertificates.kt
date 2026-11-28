@@ -5,6 +5,8 @@ import io.ktor.client.engine.okhttp.OkHttp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.IOException
+import java.net.InetSocketAddress
+import java.net.Socket
 import java.security.MessageDigest
 import java.security.cert.CertificateException
 import java.security.cert.X509Certificate
@@ -44,7 +46,9 @@ internal actual suspend fun probeCertificate(
         val capture = CapturingTrustManager()
         val context = SSLContext.getInstance("TLS").apply { init(null, arrayOf(capture), null) }
         try {
-            (context.socketFactory.createSocket(host, port) as SSLSocket).use { socket ->
+            // Connected first with a timeout: a host that drops packets would otherwise hold this for minutes.
+            val plain = Socket().apply { connect(InetSocketAddress(host, port), PROBE_TIMEOUT_MS) }
+            (context.socketFactory.createSocket(plain, host, port, true) as SSLSocket).use { socket ->
                 socket.soTimeout = PROBE_TIMEOUT_MS
                 socket.startHandshake()
             }

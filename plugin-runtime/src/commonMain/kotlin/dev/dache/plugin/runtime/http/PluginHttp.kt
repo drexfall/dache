@@ -11,22 +11,26 @@ import dev.dache.plugin.runtime.security.HostNotAllowedException
 import dev.dache.plugin.runtime.security.Redactor
 import io.ktor.client.HttpClient
 import io.ktor.client.request.HttpRequestBuilder
-import io.ktor.client.request.request
+import io.ktor.client.request.prepareRequest
 import io.ktor.client.request.setBody
-import io.ktor.client.statement.bodyAsText
+import io.ktor.client.statement.HttpResponse
+import io.ktor.client.statement.bodyAsChannel
 import io.ktor.http.ContentType
 import io.ktor.http.Headers
 import io.ktor.http.HttpHeaders
 import io.ktor.http.HttpMethod
 import io.ktor.http.URLBuilder
+import io.ktor.http.URLParserException
 import io.ktor.http.URLProtocol
 import io.ktor.http.Url
 import io.ktor.http.content.TextContent
 import io.ktor.http.takeFrom
+import io.ktor.utils.io.readRemaining
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.io.IOException
+import kotlinx.io.readByteArray
 import kotlinx.serialization.SerializationException
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonArray
@@ -38,6 +42,9 @@ import kotlin.time.TimeSource
 class InvalidResponseException(
     message: String,
 ) : Exception(message)
+
+/** The most of a response body the engine reads: far more than any list page or status page a provider sends. */
+internal const val MAX_BODY_BYTES = 16 * 1024 * 1024
 
 /** A successful response: its JSON body, and headers for paging. */
 internal class JsonResponse(
@@ -103,7 +110,7 @@ internal class PluginHttp(
             val response = sendPaced(target, headers, secret, redactor, limiter)
             val location = response.headers[HttpHeaders.Location]
             if (response.status !in REDIRECT_CODES || location == null) return decode(response)
-            target = target.resolve(location)
+            target = redirectTarget(target, location)
         }
         throw ProviderError.Unknown(InvalidResponseException("too many redirects"))
     }
@@ -160,6 +167,7 @@ internal class PluginHttp(
         return send(target, headers, secret, redactor)
     }
 
+    @Suppress("ThrowsCount")
     private suspend fun send(
         target: Url,
         headers: Map<String, String>,
@@ -185,12 +193,19 @@ internal class PluginHttp(
         val started = TimeSource.Monotonic.markNow()
         val response =
             try {
-                client.request(request).let { RawResponse(it.status.value, it.headers, it.bodyAsText()) }
+                client.prepareRequest(request).execute { response ->
+                    RawResponse(response.status.value, response.headers, response.readCapped())
+                }
             } catch (e: CancellationException) {
                 throw e
             } catch (e: IOException) {
                 log(request, redactor, "failed: ${e::class.simpleName}", null, started)
                 throw ProviderError.Network()
+            } catch (e: IllegalArgumentException) {
+                // The client refused to build the request, such as a header it won't send. Its message can quote
+                // the header's value, the token included, so it goes nowhere.
+                log(request, redactor, "failed: ${e::class.simpleName}", null, started)
+                throw ProviderError.Unknown(InvalidResponseException("the request could not be sent"))
             }
         log(request, redactor, response.status.toString(), response.body, started)
         return response
@@ -253,6 +268,29 @@ internal class PluginHttp(
         val REDIRECT_CODES = setOf(301, 302, 303, 307, 308)
     }
 }
+
+/**
+ * The body, read up to [MAX_BODY_BYTES]: the client undoes gzip on its own, so a small compressed response could
+ * otherwise grow into more than the app has memory for.
+ */
+private suspend fun HttpResponse.readCapped(): String {
+    val bytes = bodyAsChannel().readRemaining(MAX_BODY_BYTES + 1L).readByteArray()
+    if (bytes.size > MAX_BODY_BYTES) throw ProviderError.Unknown(InvalidResponseException("response is too large"))
+    return bytes.decodeToString()
+}
+
+/** Where a redirect from [target] to [location] goes; a Location that isn't a URL is the provider's error. */
+private fun redirectTarget(
+    target: Url,
+    location: String,
+): Url =
+    try {
+        target.resolve(location)
+    } catch (_: URLParserException) {
+        throw ProviderError.Unknown(InvalidResponseException("redirect is not a URL"))
+    } catch (_: IllegalArgumentException) {
+        throw ProviderError.Unknown(InvalidResponseException("redirect is not a URL"))
+    }
 
 /**
  * [reference] (absolute, or relative like `/sites?page=2`) resolved against this URL. Unlike a bare
