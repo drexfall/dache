@@ -18,6 +18,8 @@ import java.net.ServerSocket
 import java.net.Socket
 import java.net.SocketTimeoutException
 import java.security.MessageDigest
+import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 
 // A plain TCP exchange, not HTTP: both ends are dache, and Android refuses plain HTTP by default. The setup is
 // sealed with AES-256-GCM under a key that only the link carries; the link also holds a random id the sender
@@ -89,23 +91,56 @@ private class SocketOffer(
     private val current = MutableStateFlow(NearbyState.WAITING)
     override val state: StateFlow<NearbyState> = current.asStateFlow()
 
+    /** Set while the setup is being written to one device, so it's sent once however many ask at the same time. */
+    private val sending = AtomicBoolean(false)
+    private val refused = AtomicInteger(0)
+    private val open = AtomicInteger(0)
+
+    /**
+     * Answers each connection on its own, so one that connects and says nothing can't hold up the device the link
+     * was meant for. Only connections that name a wrong id count towards [MAX_REFUSED].
+     */
     fun serve(scope: CoroutineScope) {
         scope.launch(Dispatchers.IO) {
             val until = System.currentTimeMillis() + OFFER_MILLIS
-            var refused = 0
             while (isActive && current.value == NearbyState.WAITING) {
                 when {
-                    System.currentTimeMillis() > until -> current.value = NearbyState.EXPIRED
-                    refused >= MAX_REFUSED -> current.value = NearbyState.STOPPED
-                    else -> accept()?.use { if (answer(it)) current.value = NearbyState.SENT else refused++ }
+                    System.currentTimeMillis() > until ->
+                        current.compareAndSet(
+                            NearbyState.WAITING,
+                            NearbyState.EXPIRED,
+                        )
+                    refused.get() >= MAX_REFUSED -> current.compareAndSet(NearbyState.WAITING, NearbyState.STOPPED)
+                    else -> accept()?.let { socket -> handle(socket) }
                 }
             }
             server.close()
         }
     }
 
+    private fun CoroutineScope.handle(socket: Socket) {
+        if (open.incrementAndGet() > MAX_OPEN) {
+            open.decrementAndGet()
+            runCatching { socket.close() }
+            return
+        }
+        launch {
+            try {
+                socket.use {
+                    when (answer(it)) {
+                        Answer.SENT -> current.compareAndSet(NearbyState.WAITING, NearbyState.SENT)
+                        Answer.WRONG_ID -> refused.incrementAndGet()
+                        Answer.NOTHING -> Unit
+                    }
+                }
+            } finally {
+                open.decrementAndGet()
+            }
+        }
+    }
+
     override fun stop() {
-        if (current.value == NearbyState.WAITING) current.value = NearbyState.STOPPED
+        current.compareAndSet(NearbyState.WAITING, NearbyState.STOPPED)
         server.close()
     }
 
@@ -120,25 +155,40 @@ private class SocketOffer(
             null
         }
 
-    /** Sends the setup if [socket] names this offer's id; true once it's sent. */
+    private enum class Answer { SENT, WRONG_ID, NOTHING }
+
+    /** Sends the setup if [socket] names this offer's id, unless it's already gone or going to another. */
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private fun answer(socket: Socket): Boolean =
+    private fun answer(socket: Socket): Answer =
         try {
-            socket.soTimeout = READ_MILLIS
+            // The device with the link sends its id at once; anything slower is someone else.
+            socket.soTimeout = ID_READ_MILLIS
             val asked = readLine(socket, MAX_LINE)
             val known = encode(id).encodeToByteArray()
-            if (asked == null || !MessageDigest.isEqual(asked, known)) {
-                false
-            } else {
-                DataOutputStream(socket.getOutputStream()).apply {
-                    writeInt(sealed.size)
-                    write(sealed)
-                    flush()
-                }
-                true
+            when {
+                asked == null -> Answer.NOTHING
+                !MessageDigest.isEqual(asked, known) -> Answer.WRONG_ID
+                current.value != NearbyState.WAITING || !sending.compareAndSet(false, true) -> Answer.NOTHING
+                else -> send(socket)
             }
         } catch (e: Exception) {
-            false
+            Answer.NOTHING
+        }
+
+    /** Writes the setup to [socket]; if that fails, the next device to bring the link can still have it. */
+    @Suppress("TooGenericExceptionCaught", "SwallowedException")
+    private fun send(socket: Socket): Answer =
+        try {
+            socket.soTimeout = READ_MILLIS
+            DataOutputStream(socket.getOutputStream()).apply {
+                writeInt(sealed.size)
+                write(sealed)
+                flush()
+            }
+            Answer.SENT
+        } catch (e: Exception) {
+            sending.set(false)
+            Answer.NOTHING
         }
 }
 
@@ -230,5 +280,11 @@ private const val ACCEPT_POLL_MILLIS = 1000
 private const val CONNECT_MILLIS = 5000
 private const val READ_MILLIS = 15_000
 private const val MAX_REFUSED = 20
+
+/** How long a connection has to name its id. */
+private const val ID_READ_MILLIS = 3_000
+
+/** Connections answered at once; more are closed straight away. */
+private const val MAX_OPEN = 8
 private const val MAX_SEALED_BYTES = ProfileConfigCodec.MAX_SETUP_BYTES + 1024
 private val VIRTUAL_PREFIXES = listOf("docker", "veth", "br-", "virbr", "vmnet", "tun", "tap", "zt", "tailscale")

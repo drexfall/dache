@@ -8,6 +8,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.withTimeout
 import java.net.InetAddress
+import java.net.Socket
 import kotlin.test.AfterTest
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -71,6 +72,25 @@ class NearbyTest {
         }
 
     @Test
+    fun aConnectionThatSaysNothingDoesntHoldUpTheRealDevice() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val offer = offer()
+                val (address) = offer.link.removePrefix(NEARBY_PREFIX).split('/')
+                val (host, port) = address.split(':')
+                // Connected and silent, as someone on the network might be; and more than could be refused.
+                val idle = (1..MAX_IDLE).map { Socket(host, port.toInt()) }
+
+                try {
+                    assertContentEquals(payload, receiveNearby(offer.link).getOrThrow())
+                    assertEquals(NearbyState.SENT, offer.state.first { it != NearbyState.WAITING })
+                } finally {
+                    idle.forEach { it.close() }
+                }
+            }
+        }
+
+    @Test
     fun stoppingEndsTheOffer() =
         runBlocking {
             withTimeout(TIMEOUT) {
@@ -126,3 +146,5 @@ class NearbyTest {
         const val TIMEOUT = 20_000L
     }
 }
+
+private const val MAX_IDLE = 5
