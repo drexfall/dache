@@ -6,7 +6,8 @@ import kotlinx.serialization.Serializable
  * A board the user put together: its [widgets], and where each sits on a [BoardGrid] in each [Orientation]. The
  * widgets are the same either way up; only where they sit and how big they are can differ. A widget missing from
  * [layouts] is given a spot by [layout]. It belongs to one profile and shows that profile's accounts. [icon] is
- * shown beside its name; null shows the default.
+ * shown beside its name; null shows the default. [background] is drawn behind the widgets; null is the app's
+ * plain surface.
  */
 @Serializable
 data class Board(
@@ -15,6 +16,7 @@ data class Board(
     val profileId: String,
     val widgets: List<Widget> = emptyList(),
     val icon: BoardIcon? = null,
+    val background: BoardBackground? = null,
     val layouts: Map<Orientation, Map<String, Placement>> = emptyMap(),
 ) {
     fun widget(id: String): Widget? = widgets.firstOrNull { it.id == id }
@@ -84,7 +86,9 @@ enum class Orientation { PORTRAIT, LANDSCAPE }
 /**
  * One tile on a [Board]: [datapoint] over the last [days] days for the accounts in [scope], drawn as [chart].
  * A blank [title] shows the datapoint's own name. [aggregation] turns a series into one number for a stat; null
- * uses the datapoint's default. Where it sits, and how big it is, is the board's [Board.layouts].
+ * uses the datapoint's default. Where it sits, and how big it is, is the board's [Board.layouts]. Over a board's
+ * background, [opacity] lets it show through the card and [frosted] blurs the part behind the card; the
+ * background itself stays sharp.
  */
 @Serializable
 data class Widget(
@@ -95,6 +99,8 @@ data class Widget(
     val scope: WidgetScope = WidgetScope(),
     val aggregation: Aggregation? = null,
     val days: Int = DEFAULT_DAYS,
+    val opacity: Float = 1f,
+    val frosted: Boolean = false,
 ) {
     val effectiveAggregation: Aggregation get() = aggregation ?: datapoint.defaultAggregation
 
@@ -105,12 +111,14 @@ data class Widget(
             title = title.trim().take(MAX_TITLE_LENGTH),
             aggregation = aggregation?.takeIf { datapoint.shape == DatapointShape.SERIES },
             days = days.takeIf { it in DAY_RANGES } ?: DEFAULT_DAYS,
+            opacity = opacity.coerceIn(MIN_OPACITY, 1f),
         )
 
     companion object {
         const val DEFAULT_DAYS = 14
         const val MAX_TITLE_LENGTH = 60
         val DAY_RANGES = listOf(7, 14, 30, 90)
+        const val MIN_OPACITY = 0.2f
     }
 }
 

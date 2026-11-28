@@ -13,6 +13,7 @@ import dev.dache.core.alerts.AlertSettings
 import dev.dache.core.alerts.AlertStore
 import dev.dache.core.alerts.BackgroundCheck
 import dev.dache.core.alerts.ProfileAlertStore
+import dev.dache.core.boards.BackgroundStore
 import dev.dache.core.boards.BoardRepository
 import dev.dache.core.boards.BoardStore
 import dev.dache.core.dashboard.DashboardRepository
@@ -57,6 +58,8 @@ class AppStores(
     val icons: IconStore = IconStore.None,
     /** The boards users make. */
     val boards: BoardStore = BoardStore.InMemory(),
+    /** Images uploaded as board backgrounds. */
+    val backgrounds: BackgroundStore = BackgroundStore.InMemory(),
 )
 
 /**
@@ -108,7 +111,11 @@ class AppContainer(
             accountRepository.profiles,
             scope,
             defaultName = { getString(Res.string.board_home_name) },
+            backgrounds = stores.backgrounds,
         )
+
+    /** Board background images, read by the pages that draw them. */
+    val backgroundImages: BackgroundStore = stores.backgrounds
 
     val backgroundCheck = BackgroundCheck(dashboardRepository, alertStore)
     val actionService = ActionService(accountRepository, dashboardRepository, writeLog)

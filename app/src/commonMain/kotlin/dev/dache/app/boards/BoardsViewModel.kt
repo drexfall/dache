@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.board_default_name
 import dev.dache.core.boards.Board
+import dev.dache.core.boards.BoardBackground
 import dev.dache.core.boards.BoardExport
 import dev.dache.core.boards.BoardIcon
 import dev.dache.core.boards.BoardRepository
@@ -96,6 +97,13 @@ class BoardsViewModel(
             ) = this@BoardsViewModel.saveWidgets(boardId, widgets, layouts)
 
             override fun newWidgetId(): String = this@BoardsViewModel.newWidgetId()
+
+            override fun setBackground(background: BoardBackground?) =
+                change(boardId) { it.copy(background = background) }
+
+            override fun uploadBackground(bytes: ByteArray) {
+                viewModelScope.launch { repository.setBackgroundImage(boardId, bytes) }
+            }
         }
 
     private fun change(

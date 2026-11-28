@@ -66,6 +66,7 @@ import dev.dache.app.ui.layout.FormFactor
 import dev.dache.app.ui.layout.LocalFormFactor
 import dev.dache.app.ui.layout.PageScaffold
 import dev.dache.core.boards.Board
+import dev.dache.core.boards.BoardBackground
 import dev.dache.core.boards.BoardExport
 import dev.dache.core.boards.BoardIcon
 import dev.dache.core.boards.Orientation
@@ -90,6 +91,12 @@ interface BoardActions {
     )
 
     fun newWidgetId(): String
+
+    /** Shows [background] behind the board; null for none. */
+    fun setBackground(background: BoardBackground?) = Unit
+
+    /** Keeps [bytes] and shows them behind the board. */
+    fun uploadBackground(bytes: ByteArray) = Unit
 }
 
 /**

@@ -11,8 +11,10 @@ import kotlinx.coroutines.test.runTest
 import okio.Path.Companion.toPath
 import okio.fakefilesystem.FakeFileSystem
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
@@ -25,6 +27,8 @@ class BoardRepositoryTest {
     private val work = Profile("work", "Work")
     private val profileStore = InMemoryProfileStore(Profiles(listOf(Profile.DEFAULT, work)))
     private var ids = 0
+    private val backgroundDir = "/data/backgrounds".toPath()
+    private val backgrounds = FileBackgroundStore(fileSystem, backgroundDir, io)
 
     private fun TestScope.repository() =
         BoardRepository(
@@ -32,7 +36,77 @@ class BoardRepositoryTest {
             profileStore.profiles,
             CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler)),
             newId = { "id-${ids++}" },
+            backgrounds = backgrounds,
         )
+
+    @Test
+    fun aBackgroundImageIsKeptUntilNoBoardShowsIt() =
+        testScope.runTest {
+            val boards = repository()
+            val ops = boards.create("Ops")
+            boards.update(ops.id) { it.copy(background = BoardBackground(preset = "aurora")) }
+
+            boards.setBackgroundImage(ops.id, byteArrayOf(1, 2, 3))
+            val first = assertNotNull(boards.board(ops.id)?.background)
+            assertEquals(null, first.preset, "an image takes the preset's place")
+            assertContentEquals(byteArrayOf(1, 2, 3), backgrounds.load(first.image!!))
+
+            boards.setBackgroundImage(ops.id, byteArrayOf(4))
+            assertNull(backgrounds.load(first.image!!), "the replaced image is deleted")
+            assertEquals(1, fileSystem.list(backgroundDir).size)
+
+            boards.delete(ops.id)
+            assertEquals(emptyList(), fileSystem.list(backgroundDir), "a deleted board's image goes with it")
+        }
+
+    @Test
+    fun anImageABoardThisVersionCantReadShowsIsKept() =
+        testScope.runTest {
+            val boards = repository()
+            val ops = boards.create("Ops")
+            val kept = backgrounds.save(byteArrayOf(9))
+            fileSystem.write("/data/boards/from-a-newer-version.json".toPath()) {
+                writeUtf8("""{"id":"x","name":"X","profileId":"default","background":{"image":"$kept"},""")
+                writeUtf8(""""widgets":[{"id":"w","datapoint":"SOMETHING_NEW"}]}""")
+            }
+
+            boards.setBackgroundImage(ops.id, byteArrayOf(1))
+            boards.update(ops.id) { it.copy(background = null) }
+
+            assertContentEquals(byteArrayOf(9), backgrounds.load(kept), "still shown by a board read elsewhere")
+        }
+
+    @Test
+    fun anImportedBoardKeepsOnlyABackgroundItCanShow() =
+        testScope.runTest {
+            val boards = repository()
+            val ops = boards.create("Ops")
+            boards.setBackgroundImage(ops.id, byteArrayOf(1, 2, 3))
+            val here = assertNotNull(boards.board(ops.id))
+
+            assertEquals(here.background, boards.import(here).background, "an image on this device is kept")
+            val elsewhere = here.copy(background = BoardBackground(image = "00000000-0000-0000-0000-000000000000"))
+            assertNull(boards.import(elsewhere).background, "another device's image isn't here to show")
+            val preset = here.copy(background = BoardBackground(preset = "aurora"))
+            assertEquals(preset.background, boards.import(preset).background)
+        }
+
+    @Test
+    fun aWidgetsOpacityStaysInRange() {
+        val widget = Widget("w", Datapoint.DEPLOYS, opacity = 0f).normalized()
+
+        assertEquals(Widget.MIN_OPACITY, widget.opacity, "a card never disappears entirely")
+        assertEquals(1f, Widget("w", Datapoint.DEPLOYS).opacity, "widgets saved before stay opaque")
+    }
+
+    @Test
+    fun theImageStoreOnlyReadsIdsItMade() =
+        testScope.runTest {
+            fileSystem.createDirectories("/data".toPath())
+            fileSystem.write("/data/secret".toPath()) { writeUtf8("x") }
+
+            assertNull(backgrounds.load("../secret"))
+        }
 
     @Test
     fun deletingABoardLeavesFilesThisVersionCantReadAlone() =

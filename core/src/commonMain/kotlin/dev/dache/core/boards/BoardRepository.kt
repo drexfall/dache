@@ -30,6 +30,12 @@ interface BoardStore {
 
     suspend fun delete(id: String)
 
+    /**
+     * The text of every stored board this version can't read, such as one a newer version saved: what it refers to,
+     * a background image say, is still in use.
+     */
+    fun unreadable(): List<String> = emptyList()
+
     /** Keeps boards in memory only: for tests and previews. */
     class InMemory(
         initial: List<Board> = emptyList(),
@@ -62,20 +68,25 @@ class FileBoardStore(
 
     // Only this board's file: one this version can't read (a newer version's, say) is still someone's board.
     override suspend fun delete(id: String) = files.delete(id)
+
+    override fun unreadable(): List<String> = files.unreadable(Board.serializer())
 }
 
 /**
  * The user's boards. [boards] are the active profile's, oldest first, and null until the profiles have loaded and
  * the active one has its boards. Every profile always has at least one: a profile without any is given the
  * [defaultBoard], named by [defaultName], and its last board can't be deleted. A board of a profile that is
- * deleted goes with it. Every change is saved at once.
+ * deleted goes with it. Every change is saved at once. Background images live in [backgrounds]; one no board shows
+ * any more is deleted.
  */
+@Suppress("TooManyFunctions")
 class BoardRepository(
     private val store: BoardStore,
     private val profiles: Flow<Profiles>,
     scope: CoroutineScope,
     private val defaultName: suspend () -> String = { DEFAULT_NAME },
     private val newId: () -> String = ::randomBoardId,
+    private val backgrounds: BackgroundStore = BackgroundStore.InMemory(),
 ) {
     // Made valid as they load, so a file edited by hand, or from a newer version, can always be drawn.
     private val all = MutableStateFlow(store.load().map { it.withWidgets(it.widgets) })
@@ -114,7 +125,8 @@ class BoardRepository(
     /**
      * [board], read from a file, as a new board in the active profile. It and its widgets get new ids, so the same
      * file imported twice gives two boards that don't share any; placements follow their widgets, and an icon image
-     * that doesn't read as one is dropped.
+     * that doesn't read as one is dropped. A preset background comes along; an uploaded one only when its image
+     * is on this device, since the file carries just its id.
      */
     suspend fun import(board: Board): Board {
         val widgets = board.widgets.distinctBy { it.id }
@@ -125,6 +137,7 @@ class BoardRepository(
                 name = board.name.cleanName().ifEmpty { DEFAULT_NAME },
                 profileId = profiles.first().active.id,
                 icon = board.icon?.takeIf { it.image == null || it.uploaded != null },
+                background = board.background?.takeIf { it.image == null || backgrounds.load(it.image) != null },
             ).withWidgets(
                 widgets.map { it.copy(id = ids.getValue(it.id)) },
                 board.layouts.mapValues { (_, layout) ->
@@ -144,11 +157,43 @@ class BoardRepository(
     suspend fun update(
         id: String,
         change: (Board) -> Board,
+    ) = lock.withLock { updateLocked(id, change) }
+
+    /**
+     * Keeps [bytes] and shows them behind board [id], in place of its image or preset; its blur and cards stay.
+     * Kept and shown under one lock, so no other change can clear the image before the board shows it.
+     */
+    suspend fun setBackgroundImage(
+        id: String,
+        bytes: ByteArray,
     ) = lock.withLock {
-        val board = all.value.firstOrNull { it.id == id } ?: return@withLock
+        val image = backgrounds.save(bytes)
+        updateLocked(
+            id,
+        ) { it.copy(background = (it.background ?: BoardBackground()).copy(image = image, preset = null)) }
+        // An image no board took (the board went meanwhile) is cleared here.
+        keepShownLocked()
+    }
+
+    private suspend fun updateLocked(
+        id: String,
+        change: (Board) -> Board,
+    ) {
+        val board = all.value.firstOrNull { it.id == id } ?: return
         val changed = change(board).copy(id = board.id, profileId = board.profileId)
         all.update { boards -> boards.map { if (it.id == id) changed else it } }
         store.save(changed)
+        if (changed.background?.image != board.background?.image) keepShownLocked()
+    }
+
+    /**
+     * Deletes every background image no board shows: neither one loaded here, nor one stored that this version
+     * can't read, whose image ids are found in its text.
+     */
+    private suspend fun keepShownLocked() {
+        val shown = all.value.mapNotNull { it.background?.image }
+        val unread = store.unreadable().flatMap { text -> IMAGE_ID.findAll(text).map { it.value } }
+        backgrounds.keepOnly((shown + unread).toSet())
     }
 
     /** Deletes board [id] unless it's its profile's last; returns whether it was deleted. */
@@ -171,11 +216,15 @@ class BoardRepository(
     private suspend fun removeLocked(id: String) {
         all.update { boards -> boards.filterNot { it.id == id } }
         store.delete(id)
+        keepShownLocked()
     }
 
     companion object {
         /** The default board's name where no localized one is given, e.g. in tests. */
         const val DEFAULT_NAME = "Overview"
+
+        /** What a background image's id looks like: a UUID, as [BackgroundStore] makes them. */
+        private val IMAGE_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
     }
 }
 
