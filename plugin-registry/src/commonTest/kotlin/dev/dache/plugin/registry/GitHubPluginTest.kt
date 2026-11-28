@@ -9,6 +9,7 @@ import dev.dache.core.model.DeployStatus
 import dev.dache.core.model.ProviderError
 import dev.dache.core.model.ProviderId
 import dev.dache.core.provider.DevOpsProvider
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.runtime.http.createPluginHttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -61,7 +62,7 @@ class GitHubPluginTest {
                     }
                 respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
             }
-        return checkNotNull(BundledPlugins.providers(vault, createPluginHttpClient(engine))[ProviderId.GITHUB])
+        return checkNotNull(FixturePlugins.providers(vault, createPluginHttpClient(engine))[ProviderId.GITHUB])
     }
 
     @Test
@@ -82,7 +83,7 @@ class GitHubPluginTest {
         }
 
     @Test
-    fun bundledManifestLoads() {
+    fun fixtureManifestLoads() {
         val github = github()
 
         assertEquals(setOf(Capability.CI, Capability.SERVICES), github.capabilities)

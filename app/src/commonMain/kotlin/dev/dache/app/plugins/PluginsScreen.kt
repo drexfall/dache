@@ -52,11 +52,9 @@ import dev.dache.app.resources.plugin_file_unreadable
 import dev.dache.app.resources.plugin_link_label
 import dev.dache.app.resources.plugin_off
 import dev.dache.app.resources.plugin_open_settings
-import dev.dache.app.resources.plugin_remove_body_bundled
 import dev.dache.app.resources.plugin_remove_body_only
 import dev.dache.app.resources.plugin_remove_description
 import dev.dache.app.resources.plugin_remove_title
-import dev.dache.app.resources.plugin_source_bundled
 import dev.dache.app.resources.plugin_source_registry
 import dev.dache.app.resources.plugin_source_sideloaded
 import dev.dache.app.resources.plugin_unverified
@@ -155,17 +153,10 @@ fun PluginsScreen(
         )
     }
     removing?.let { plugin ->
-        val bundled = plugin.id in viewModel.bundledIds
         AlertDialog(
             onDismissRequest = { removing = null },
             title = { Text(stringResource(Res.string.plugin_remove_title, plugin.manifest.name)) },
-            text = {
-                Text(
-                    stringResource(
-                        if (bundled) Res.string.plugin_remove_body_bundled else Res.string.plugin_remove_body_only,
-                    ),
-                )
-            },
+            text = { Text(stringResource(Res.string.plugin_remove_body_only)) },
             confirmButton = {
                 DacheTextButton(onClick = {
                     viewModel.remove(plugin)
@@ -222,7 +213,6 @@ private fun InstalledRow(
 ) {
     val source =
         when (plugin.source) {
-            PluginSource.BUNDLED -> Res.string.plugin_source_bundled
             PluginSource.REGISTRY -> Res.string.plugin_source_registry
             PluginSource.SIDELOADED -> Res.string.plugin_source_sideloaded
         }
@@ -251,13 +241,11 @@ private fun InstalledRow(
             }
         },
         trailingContent = {
-            if (plugin.source != PluginSource.BUNDLED) {
-                DacheIconButton(onClick = onRemove) {
-                    Icon(
-                        Icons.Filled.Delete,
-                        contentDescription = stringResource(Res.string.plugin_remove_description, manifest.name),
-                    )
-                }
+            DacheIconButton(onClick = onRemove) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(Res.string.plugin_remove_description, manifest.name),
+                )
             }
         },
     )

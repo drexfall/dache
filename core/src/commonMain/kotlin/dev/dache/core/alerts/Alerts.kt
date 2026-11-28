@@ -100,7 +100,7 @@ data class AlertSettings(
             return AlertSettings(enabled, intervalMinutes.coerceAtLeast(MIN_INTERVAL_MINUTES), off)
         }
 
-        // The categories the bundled plugins declare for the kinds earlier builds had built in.
+        // The categories the registry's plugins declare for the kinds earlier builds had built in.
         internal const val DEPLOY_FAILED = "deployFailed"
         internal const val MONITOR_DOWN = "monitorDown"
         internal const val CI_FAILED = "ciFailed"

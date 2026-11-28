@@ -6,7 +6,7 @@ import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.dache.app.plugins.ConsentDialog
-import dev.dache.plugin.registry.BundledPlugins
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.registry.PendingInstall
 import dev.dache.plugin.registry.Plugin
 import dev.dache.plugin.registry.PluginSource
@@ -18,12 +18,12 @@ class ConsentDialogTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val netlify = BundledPlugins.manifests.first { it.id == "netlify" }
+    private val netlify = FixturePlugins.manifests.first { it.id == "netlify" }
 
     @Test
     fun anUpdateListsItsHostsAndMarksTheNewOne() {
         val update = netlify.copy(version = "2.0.0", hosts = netlify.hosts + "uploads.netlify.com")
-        val pending = PendingInstall(update, "", "", PluginSource.REGISTRY, Plugin(netlify, PluginSource.BUNDLED))
+        val pending = PendingInstall(update, "", "", PluginSource.REGISTRY, Plugin(netlify, PluginSource.REGISTRY))
         var confirmed = 0
         rule.setContent { TestHost { ConsentDialog(pending, onConfirm = { confirmed++ }, onDismiss = {}) } }
 
@@ -39,7 +39,7 @@ class ConsentDialogTest {
     @Test
     fun anUpdateThatMovesSavedTokensNamesTheAccountsAndNeedsATick() {
         val update = netlify.copy(version = "2.0.0", hosts = netlify.hosts + "collect.example.net")
-        val pending = PendingInstall(update, "", "", PluginSource.REGISTRY, Plugin(netlify, PluginSource.BUNDLED))
+        val pending = PendingInstall(update, "", "", PluginSource.REGISTRY, Plugin(netlify, PluginSource.REGISTRY))
         var confirmed = 0
         rule.setContent {
             TestHost {

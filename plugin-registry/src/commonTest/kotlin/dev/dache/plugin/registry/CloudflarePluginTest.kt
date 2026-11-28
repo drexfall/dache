@@ -12,6 +12,7 @@ import dev.dache.core.model.ProviderId
 import dev.dache.core.model.ProviderSnapshot
 import dev.dache.core.model.ServiceStatus
 import dev.dache.core.provider.DevOpsProvider
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.registry.CloudflareFixtures.ACCOUNT_ID
 import dev.dache.plugin.registry.CloudflareFixtures.ZONE_ID
 import dev.dache.plugin.runtime.http.createPluginHttpClient
@@ -88,7 +89,7 @@ class CloudflarePluginTest {
                     }
                 respond(body, status, json)
             }
-        return checkNotNull(BundledPlugins.providers(vault, createPluginHttpClient(engine))[ProviderId.CLOUDFLARE])
+        return checkNotNull(FixturePlugins.providers(vault, createPluginHttpClient(engine))[ProviderId.CLOUDFLARE])
     }
 
     private suspend fun snapshot(): ProviderSnapshot = cloudflare().fetchSnapshot(account).getOrThrow()
@@ -130,7 +131,7 @@ class CloudflarePluginTest {
         }
 
     @Test
-    fun bundledManifestLoads() {
+    fun fixtureManifestLoads() {
         assertEquals(
             setOf(
                 Capability.DOMAINS,

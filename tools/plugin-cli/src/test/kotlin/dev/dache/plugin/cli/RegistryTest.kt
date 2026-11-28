@@ -13,7 +13,7 @@ import kotlin.test.assertTrue
 
 class RegistryTest {
     private val dir = Files.createTempDirectory("dache-registry").toFile()
-    private val netlify = File("../../plugin-registry/manifests/netlify.json")
+    private val netlify = File("../../plugin-fixtures/manifests/netlify.json")
 
     private fun registryWith(vararg plugins: Pair<String, File>): File =
         dir.resolve("registry").apply {

@@ -10,7 +10,10 @@ import dev.dache.app.navigation.BackStack
 import dev.dache.app.navigation.Destination
 import dev.dache.app.navigation.current
 import dev.dache.app.navigation.push
+import dev.dache.app.plugins.ProviderChoiceGate
+import dev.dache.app.plugins.ProviderPickerViewModel
 import dev.dache.app.security.LockAuthenticator
+import kotlinx.coroutines.flow.map
 
 /** Asks for the device lock before something that hands over the user's access; null where there's no lock. */
 @Composable
@@ -36,5 +39,20 @@ internal fun OpenSharingForIncomingLinks(
         if (incomingLink != null && stack.current != Destination.ShareProfile) {
             stackState.value = stack.push(Destination.ShareProfile)
         }
+    }
+}
+
+/** [content] once there are providers to use; on the first launch, the provider picker comes first. */
+@Composable
+internal fun ChooseProvidersFirst(
+    container: AppContainer,
+    content: @Composable () -> Unit,
+) {
+    // Null until read, so the main pages don't flash up before the picker.
+    val needed by remember(container) { container.needsProviderChoice.map<Boolean, Boolean?> { it } }
+        .collectAsStateWithLifecycle(null)
+    when (needed) {
+        null -> Unit
+        else -> ProviderChoiceGate(needed == true, viewModel = { ProviderPickerViewModel(container.plugins) }, content)
     }
 }

@@ -115,14 +115,16 @@ fun DacheApp(
         val stackState = rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(listOf(Destination.Home)) }
         val platform = Platform(signals, backgroundChecks, lockAuthenticator, backRequests)
         if (lockAuthenticator == null) {
-            DacheContent(container, stackState, platform, securityCard = null)
+            ChooseProvidersFirst(container) { DacheContent(container, stackState, platform, securityCard = null) }
         } else {
             val lockState by container.appLock.state.collectAsStateWithLifecycle()
             when (lockState) {
                 LockState.LOADING -> LockLoading()
                 LockState.LOCKED -> LockGate(container.appLock, lockAuthenticator)
                 LockState.UNLOCKED ->
-                    DacheContent(container, stackState, platform) { AppLockSection(container, lockAuthenticator) }
+                    ChooseProvidersFirst(container) {
+                        DacheContent(container, stackState, platform) { AppLockSection(container, lockAuthenticator) }
+                    }
             }
         }
     }

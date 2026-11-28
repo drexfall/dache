@@ -21,7 +21,7 @@ A manifest declares the exact hosts it may call (HTTPS only, checked on every re
 
 ## Expressions
 
-Expressions are a dot path into the response (`build_settings.repo_url`, `items.0.id`) followed by pipes: `host`, `lower`, `date`, `millis`, `avg` (the mean of a list of numbers) and `default:<text>`. A `key=value` segment keeps the array items whose key has that value (`networks.v4.type=public.0.ip_address`). See `plugin-registry/manifests/netlify.json` for a complete example.
+Expressions are a dot path into the response (`build_settings.repo_url`, `items.0.id`) followed by pipes: `host`, `lower`, `date`, `millis`, `avg` (the mean of a list of numbers) and `default:<text>`. A `key=value` segment keeps the array items whose key has that value (`networks.v4.type=public.0.ip_address`). See `plugin-fixtures/manifests/netlify.json` for a complete example.
 
 ## Paging
 

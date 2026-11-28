@@ -7,6 +7,7 @@ import dev.dache.core.provider.DevOpsProvider
 import dev.dache.core.provider.ProviderCatalog
 import dev.dache.core.provider.ProviderChoices
 import dev.dache.plugin.api.PluginManifest
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.runtime.http.createPluginHttpClient
 import dev.dache.plugin.runtime.providerId
 import io.ktor.client.engine.mock.MockEngine
@@ -15,7 +16,6 @@ import io.ktor.client.engine.mock.respondError
 import io.ktor.http.HttpStatusCode
 import io.ktor.utils.io.ByteReadChannel
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.test.TestScope
@@ -35,9 +35,11 @@ class PluginManagerTest {
 
     // Stream bodies without a Content-Length, as a chunked response would arrive.
     private var withoutLength = false
-    private val store = InMemoryPluginStore()
+
+    // As a user who picked providers on first launch has it: the registry's plugins, installed from it.
+    private val store = InMemoryPluginStore(fixtureState())
     private val catalog = ProviderCatalog(ready = false)
-    private val bundledNetlifyVersion = BundledPlugins.manifests.single { it.id == "netlify" }.version
+    private val installedNetlifyVersion = FixturePlugins.manifests.single { it.id == "netlify" }.version
 
     private fun serve(
         index: String,
@@ -69,7 +71,6 @@ class PluginManagerTest {
             store = store,
             catalog = catalog,
             registry = RegistryClient(client, "$base/index.json", listOf(RegistryFixtures.PUBLIC_KEY)),
-            bundled = BundledPlugins.manifests,
             providerFor = ::FakeProvider,
             activeProfileId = activeProfile,
         ).also {
@@ -78,13 +79,75 @@ class PluginManagerTest {
         }
 
     @Test
-    fun bundledPluginsFillTheCatalogOnceTheStoreIsRead() =
+    fun installedPluginsFillTheCatalogOnceTheStoreIsRead() =
         runTest {
             val manager = manager()
 
             catalog.awaitReady()
-            assertEquals(BundledPlugins.manifests.size, catalog.providers.value.size)
-            assertTrue(manager.plugins.value.all { it.source == PluginSource.BUNDLED })
+            assertEquals(FixturePlugins.manifests.size, catalog.providers.value.size)
+            assertTrue(manager.plugins.value.all { it.source == PluginSource.REGISTRY })
+        }
+
+    @Test
+    fun aFirstLaunchHasNoPluginsUntilTheUserPicksTheirProviders() =
+        runTest {
+            store.state.value = PluginState()
+            serve(RegistryFixtures.INDEX_10, RegistryFixtures.INDEX_10_SIG)
+            val manager = manager()
+            assertTrue(catalog.providers.value.isEmpty(), "the app ships no plugins")
+            assertTrue(manager.needsProviderChoice.first())
+
+            manager.installFromRegistry(listOf("netlify")).getOrThrow()
+            runCurrent()
+
+            assertEquals(listOf("netlify"), manager.plugins.value.map { it.id })
+            assertEquals(
+                PluginSource.REGISTRY,
+                manager.plugins.value
+                    .single()
+                    .source,
+            )
+            assertFalse(manager.needsProviderChoice.first())
+            activeProfile.value = "home"
+            runCurrent()
+            assertEquals(listOf("netlify"), manager.plugins.value.map { it.id }, "new profiles start with the pick")
+        }
+
+    @Test
+    fun aPickTheRegistryCantFullyServeInstallsNothing() =
+        runTest {
+            store.state.value = PluginState()
+            serve(RegistryFixtures.INDEX_10, RegistryFixtures.INDEX_10_SIG)
+            val manager = manager()
+
+            assertTrue(manager.installFromRegistry(listOf("netlify", "nowhere")).isFailure)
+            runCurrent()
+
+            assertTrue(manager.plugins.value.isEmpty())
+            assertTrue(manager.needsProviderChoice.first(), "the picker stays")
+        }
+
+    @Test
+    fun accountsFromWhenPluginsCameWithTheAppGetThemFromTheRegistry() =
+        runTest {
+            store.state.value = PluginState()
+            serve(RegistryFixtures.INDEX_10, RegistryFixtures.INDEX_10_SIG)
+            val manager = manager()
+
+            manager.restoreProviders(mapOf("work" to setOf("netlify"))).getOrThrow()
+            runCurrent()
+
+            assertEquals(listOf("netlify"), manager.plugins.value.map { it.id })
+            assertFalse(manager.needsProviderChoice.first(), "an upgrade never shows the picker")
+        }
+
+    @Test
+    fun restoringNeedsNoRegistryWhenNothingIsMissing() =
+        runTest {
+            // Nothing served: any request would fail.
+            val manager = manager()
+
+            assertTrue(manager.restoreProviders(mapOf("work" to setOf("netlify"))).isSuccess)
         }
 
     @Test
@@ -122,7 +185,7 @@ class PluginManagerTest {
             assertEquals("60.0.0", waiting.single().entry.version)
             assertTrue(waiting.single().needsApproval)
             assertEquals(
-                bundledNetlifyVersion,
+                installedNetlifyVersion,
                 manager.plugins.value
                     .single { it.id == "netlify" }
                     .manifest.version,
@@ -327,18 +390,20 @@ class PluginManagerTest {
         }
 
     @Test
-    fun removingAnOverrideBringsTheBundledPluginBack() =
+    fun removingAPluginTakesItsProviderAway() =
         runTest {
-            serve(RegistryFixtures.INDEX_10, RegistryFixtures.INDEX_10_SIG)
             val manager = manager()
-            manager.autoUpdate(manager.checkRegistry().getOrThrow())
-            runCurrent()
+            val netlify =
+                manager.plugins.value
+                    .single { it.id == "netlify" }
+                    .manifest
+                    .providerId()
 
             manager.remove("netlify")
             runCurrent()
 
-            val netlify = manager.plugins.value.single { it.id == "netlify" }
-            assertEquals(PluginSource.BUNDLED, netlify.source)
+            assertTrue(manager.plugins.value.none { it.id == "netlify" }, "nothing built in takes its place")
+            assertNull(catalog[netlify])
         }
 
     @Test
@@ -398,9 +463,20 @@ private class FakeProvider(
     override suspend fun fetchSnapshot(account: ConnectedAccount): Result<ProviderSnapshot> = error("not used")
 }
 
-private class InMemoryPluginStore : PluginStore {
-    private val flow = MutableStateFlow(PluginState())
-    override val state: StateFlow<PluginState> = flow
+private class InMemoryPluginStore(
+    initial: PluginState = PluginState(),
+) : PluginStore {
+    override val state = MutableStateFlow(initial)
 
-    override suspend fun update(transform: (PluginState) -> PluginState) = flow.update(transform)
+    override suspend fun update(transform: (PluginState) -> PluginState) = state.update(transform)
 }
+
+/** Every fixture plugin installed from the registry, as after the first-launch pick. */
+internal fun fixtureState(): PluginState =
+    PluginState(
+        installed =
+            FixturePlugins.json.values.map {
+                InstalledPlugin(it, PluginSource.REGISTRY, sha256Hex(it.encodeToByteArray()))
+            },
+        providersChosen = true,
+    )

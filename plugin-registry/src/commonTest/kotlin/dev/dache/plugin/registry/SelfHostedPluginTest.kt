@@ -7,6 +7,7 @@ import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderId
 import dev.dache.core.model.ServerStatus
 import dev.dache.core.provider.DevOpsProvider
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.runtime.SelfHostedProvider
 import dev.dache.plugin.runtime.http.createPluginHttpClient
 import io.ktor.client.engine.mock.MockEngine
@@ -54,7 +55,7 @@ class SelfHostedPluginTest {
                     }
                 respond(body, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
             }
-        return checkNotNull(BundledPlugins.providers(vault, createPluginHttpClient(engine))[ProviderId(id)])
+        return checkNotNull(FixturePlugins.providers(vault, createPluginHttpClient(engine))[ProviderId(id)])
     }
 
     private fun account(

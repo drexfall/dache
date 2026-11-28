@@ -128,7 +128,7 @@ class RegistryClient(
         }
 
     companion object {
-        /** Bundled manifests are under 20 KB; a hundred times that is no plugin. */
+        /** Published manifests are under 20 KB; a hundred times that is no plugin. */
         const val MAX_MANIFEST_BYTES = 2_000_000
 
         /** Parses and validates a manifest, naming it [label] in the error. */

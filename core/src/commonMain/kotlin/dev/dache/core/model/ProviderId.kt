@@ -34,7 +34,7 @@ class ProviderId(
 
     override fun toString(): String = id
 
-    /** The bundled providers, for tests and sample data. The app gets its providers from plugins. */
+    /** The providers the registry first published, for tests and sample data. The app gets providers from plugins. */
     companion object {
         val NETLIFY =
             ProviderId(

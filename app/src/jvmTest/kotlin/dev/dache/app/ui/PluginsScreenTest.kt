@@ -9,7 +9,7 @@ import dev.dache.app.plugins.PluginsScreen
 import dev.dache.app.plugins.PluginsViewModel
 import dev.dache.core.provider.ProviderCatalog
 import dev.dache.core.provider.mock.MockProvider
-import dev.dache.plugin.registry.BundledPlugins
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.registry.PluginManager
 import dev.dache.plugin.registry.RegistryClient
 import dev.dache.plugin.registry.RegistryStatus
@@ -25,14 +25,13 @@ class PluginsScreenTest {
     val rule = createComposeRule()
 
     @Test
-    fun aFailingRegistryIsOneLineAndBundledPluginsStayListed() {
+    fun aFailingRegistryIsOneLineAndFixturePluginsStayListed() {
         val registry = RegistryClient(offlineClient())
         val manager =
             PluginManager(
-                store = InMemoryPluginStore(),
+                store = InMemoryPluginStore(fixturePlugins()),
                 catalog = ProviderCatalog(),
                 registry = registry,
-                bundled = BundledPlugins.manifests,
                 providerFor = { MockProvider(it.providerId(), dev.dache.app.InMemoryTokenVault()) },
             ).also { it.start(CoroutineScope(SupervisorJob() + Dispatchers.Default)) }
         lateinit var viewModel: PluginsViewModel
@@ -48,6 +47,6 @@ class PluginsScreenTest {
         rule.onNodeWithText("Registry unreachable", substring = true).assertExists()
         rule.onNodeWithText("404", substring = true).assertDoesNotExist()
         rule.onNodeWithText("In use").assertExists()
-        rule.onNodeWithText(BundledPlugins.manifests.minBy { it.name.lowercase() }.name).assertExists()
+        rule.onNodeWithText(FixturePlugins.manifests.minBy { it.name.lowercase() }.name).assertExists()
     }
 }

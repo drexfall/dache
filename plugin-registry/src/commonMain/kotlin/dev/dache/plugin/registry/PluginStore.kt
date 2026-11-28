@@ -13,9 +13,9 @@ import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
 import okio.Path.Companion.toPath
 
-/** Where a plugin came from. Only registry plugins, whose index was signed, and bundled ones count as verified. */
+/** Where a plugin came from. Only registry plugins, whose index was signed, count as verified. */
 @Serializable
-enum class PluginSource { BUNDLED, REGISTRY, SIDELOADED }
+enum class PluginSource { REGISTRY, SIDELOADED }
 
 /** An installed manifest, kept as the exact text that was verified. */
 @Serializable
@@ -26,8 +26,8 @@ data class InstalledPlugin(
 )
 
 /**
- * One profile's plugins: those installed over the bundled ones, its opt-in for plugins from files, the plugins it
- * turned [off] by id, and each plugin's [hiddenPages] by plugin id.
+ * One profile's plugins: those installed, its opt-in for plugins from files, the plugins it turned [off] by id, and
+ * each plugin's [hiddenPages] by plugin id.
  */
 @Serializable
 data class ProfilePlugins(
@@ -40,8 +40,9 @@ data class ProfilePlugins(
 /**
  * Everything the plugin manager persists. [lastSerial] is the newest registry index accepted, so an older one
  * can't be replayed; it and the last check are shared, since there is one registry. [profiles] holds each
- * profile's plugins. [installed] and [allowSideload] are from before plugins were per profile, and are where a
- * profile without its own entry starts.
+ * profile's plugins. [installed] and [allowSideload] are where a profile without its own entry starts: plugins
+ * from before they were per profile, and those picked on first launch. [providersChosen] is set once the user has
+ * picked their providers, or once accounts' providers were restored, so the first-launch picker shows only once.
  */
 @Serializable
 data class PluginState(
@@ -50,6 +51,7 @@ data class PluginState(
     val lastCheckedMillis: Long = 0,
     val allowSideload: Boolean = false,
     val profiles: Map<String, ProfilePlugins> = emptyMap(),
+    val providersChosen: Boolean = false,
 ) {
     fun of(profileId: String): ProfilePlugins = profiles[profileId] ?: ProfilePlugins(installed, allowSideload)
 

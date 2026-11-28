@@ -8,7 +8,7 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import dev.dache.app.plugins.PluginSettingsScreen
 import dev.dache.core.model.ServicePage
-import dev.dache.plugin.registry.BundledPlugins
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.registry.Plugin
 import dev.dache.plugin.registry.PluginSource
 import org.junit.Rule
@@ -19,7 +19,7 @@ class PluginSettingsScreenTest {
     @get:Rule
     val rule = createComposeRule()
 
-    private val netlify = Plugin(BundledPlugins.manifests.single { it.id == "netlify" }, PluginSource.BUNDLED)
+    private val netlify = Plugin(FixturePlugins.manifests.single { it.id == "netlify" }, PluginSource.REGISTRY)
     private val pages = listOf(ServicePage("sites", "Sites"), ServicePage("dns", "DNS"))
     private val changes = mutableListOf<String>()
 

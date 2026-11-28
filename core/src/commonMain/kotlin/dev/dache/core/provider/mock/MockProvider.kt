@@ -32,7 +32,7 @@ class MockProvider(
 ) : DevOpsProvider {
     override val capabilities: Set<Capability> = MockFixtures.capabilities(id)
 
-    /** The categories the bundled plugins declare for what this provider serves. */
+    /** The categories the registry's plugins declare for what this provider serves. */
     override val alertCategories: List<AlertCategory> =
         listOfNotNull(
             AlertCategory("deployFailed", "Deploy failed", null, ResourceKind.SITE, null, setOf("FAILED"))
