@@ -27,6 +27,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertSame
 import kotlin.test.assertTrue
 
 class PluginManagerTest {
@@ -387,6 +388,67 @@ class PluginManagerTest {
                     .first()
                     .profiles.keys,
             )
+        }
+
+    @Test
+    fun anInstallGoesToTheProfileItWasPreparedIn() =
+        runTest {
+            val manager = manager()
+            manager.setAllowSideload(true)
+            val pending = manager.prepareSideload(RegistryFixtures.EXAMPLE_0_1_0).getOrThrow()
+
+            // The consent screen is still up when the user switches profiles.
+            activeProfile.value = "home"
+            runCurrent()
+            manager.install(pending)
+            runCurrent()
+
+            assertTrue(manager.plugins.value.none { it.id == "example" })
+            assertTrue(
+                store.state
+                    .first()
+                    .of("work")
+                    .installed
+                    .any { "\"example\"" in it.json },
+            )
+        }
+
+    @Test
+    fun anInstallFailsWhenWhatItReplacesChangedMeanwhile() =
+        runTest {
+            val manager = manager()
+            manager.setAllowSideload(true)
+            val first = manager.prepareSideload(RegistryFixtures.EXAMPLE_0_1_0).getOrThrow()
+            val second = manager.prepareSideload(RegistryFixtures.EXAMPLE_0_1_0).getOrThrow()
+            manager.install(first)
+
+            assertTrue(runCatching { manager.install(second) }.isFailure, "it was shown replacing nothing")
+        }
+
+    @Test
+    fun aPluginForAccountsWhosePluginWasRemovedWarnsAboutTheirTokens() {
+        val manifest = RegistryClient.load(RegistryFixtures.EXAMPLE_0_1_0, "test")
+        val pending = PendingInstall(manifest, RegistryFixtures.EXAMPLE_0_1_0, "x", PluginSource.SIDELOADED, null)
+
+        assertTrue(pending.changesAccessForSavedTokens)
+    }
+
+    @Test
+    fun unrelatedWritesKeepEachPluginsProvider() =
+        runTest {
+            val manager = manager()
+            val netlify =
+                manager.plugins.value
+                    .single { it.id == "netlify" }
+                    .manifest
+                    .providerId()
+            val before = assertNotNull(catalog[netlify])
+
+            store.update { it.copy(lastCheckedMillis = 1) }
+            manager.setAllowSideload(true)
+            runCurrent()
+
+            assertSame(before, catalog[netlify], "its rate limiter and caches carry on")
         }
 
     @Test

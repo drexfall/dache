@@ -91,7 +91,17 @@ private fun index(args: List<String>): Outcome? {
     val values = pairs.filter { it.size == 2 }.associate { it[0] to it[1] }
     val wellFormed = pairs.all { it.size == 2 } && (values.keys - setOf("--out", "--serial")).isEmpty()
     val out = values["--out"]
-    val serial = values["--serial"]?.toLongOrNull() ?: (System.currentTimeMillis() / MILLIS_PER_SECOND)
+    // A serial that was given but isn't a positive number is a mistake, not a reason to use the clock instead.
+    val serial =
+        values["--serial"].let { given ->
+            if (given ==
+                null
+            ) {
+                System.currentTimeMillis() / MILLIS_PER_SECOND
+            } else {
+                given.toLongOrNull()?.takeIf { it > 0 }
+            }
+        } ?: return null
     return if (registry != null && out != null && wellFormed) buildIndex(File(registry), File(out), serial) else null
 }
 

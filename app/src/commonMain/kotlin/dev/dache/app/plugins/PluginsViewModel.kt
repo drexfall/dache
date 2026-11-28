@@ -12,6 +12,7 @@ import dev.dache.plugin.registry.RegistryStatus
 import dev.dache.plugin.registry.Update
 import dev.dache.plugin.registry.missingFrom
 import dev.dache.plugin.registry.updatesIn
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -96,8 +97,7 @@ class PluginsViewModel(
                     if (pending.needsConsent) {
                         work.value = PluginWork(pending = pending, affectedAccounts = affectedAccounts(pending))
                     } else {
-                        manager.install(pending)
-                        work.value = PluginWork()
+                        work.value = manager.installing(pending)
                     }
                 }.onFailure { work.value = PluginWork(error = it) }
         }
@@ -115,10 +115,7 @@ class PluginsViewModel(
     fun confirm() {
         val pending = work.value.pending ?: return
         work.value = PluginWork(busy = true)
-        viewModelScope.launch {
-            manager.install(pending)
-            work.value = PluginWork()
-        }
+        viewModelScope.launch { work.value = manager.installing(pending) }
     }
 
     fun dismiss() {
@@ -137,3 +134,10 @@ class PluginsViewModel(
         const val STOP_TIMEOUT_MS = 5_000L
     }
 }
+
+/** Installs [pending], and what the page shows after: it fails when the profile it was prepared for changed since. */
+private suspend fun PluginManager.installing(pending: PendingInstall): PluginWork =
+    runCatching { install(pending) }.fold(
+        onSuccess = { PluginWork() },
+        onFailure = { if (it is CancellationException) throw it else PluginWork(error = it) },
+    )

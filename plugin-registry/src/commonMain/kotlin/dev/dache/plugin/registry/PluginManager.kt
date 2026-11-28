@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
+import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 
 /** A plugin the app can use: installed from the signed registry, or from a file. */
@@ -33,8 +34,9 @@ data class Plugin(
 }
 
 /**
- * A plugin downloaded and checked but not installed yet. [current] is what it would replace. It needs the user's
- * consent unless it updates a verified plugin without changing the hosts it calls or where the token goes.
+ * A plugin downloaded and checked but not installed yet. [current] is what it would replace in profile [profileId]
+ * (the active profile when null). It needs the user's consent unless it updates a verified plugin without changing
+ * the hosts it calls or where the token goes.
  */
 class PendingInstall(
     val manifest: PluginManifest,
@@ -42,6 +44,7 @@ class PendingInstall(
     val sha256: String,
     val source: PluginSource,
     val current: Plugin?,
+    val profileId: String? = null,
 ) {
     val verified: Boolean get() = source != PluginSource.SIDELOADED
 
@@ -49,11 +52,13 @@ class PendingInstall(
         get() = current == null || !current.verified || !verified || changesAccess(current.manifest, manifest)
 
     /**
-     * It replaces a plugin and changes the hosts it calls or where the token goes, so the tokens of accounts
-     * already connected to that plugin would go to the new hosts or in the new way.
+     * The tokens of accounts already connected under this plugin's id would go to the new hosts or in the new way:
+     * it replaces a plugin and changes the hosts it calls or where the token goes, or nothing is installed under
+     * that id, so whatever those accounts' tokens were sent to before (a removed plugin keeps its accounts) is
+     * unknown.
      */
     val changesAccessForSavedTokens: Boolean
-        get() = current != null && changesAccess(current.manifest, manifest)
+        get() = current?.let { changesAccess(it.manifest, manifest) } ?: true
 }
 
 /** A newer version of an installed plugin in the registry. */
@@ -97,8 +102,19 @@ class PluginManager(
 ) {
     private val profileId = activeProfileId.distinctUntilChanged()
 
-    /** The active profile's plugins, following every switch. */
-    private val profilePlugins = combine(store.state, profileId) { state, id -> state.of(id) }
+    /**
+     * The active profile's plugins, following every switch. Writes that leave them as they are (the registry check
+     * time, another profile's plugins) don't rebuild the catalog.
+     */
+    private val profilePlugins = combine(store.state, profileId) { state, id -> state.of(id) }.distinctUntilChanged()
+
+    /**
+     * Parsed plugins and their providers by what was stored, from the last apply. Unchanged plugins keep their
+     * provider, and with it their rate limiter and refresh cache, and aren't parsed again. Keyed by the stored
+     * JSON itself rather than its recorded digest, which nothing checks once it's stored.
+     */
+    @Volatile
+    private var built: Map<InstalledPlugin, Built> = emptyMap()
 
     /** Which plugins the active profile has on, and which of their pages it shows and fetches. */
     val choices = PluginChoices(store, profileId)
@@ -150,9 +166,17 @@ class PluginManager(
     }
 
     private fun apply(profile: ProfilePlugins) {
-        val plugins = pluginsOf(profile)
+        val previous = built
+        val next = HashMap<InstalledPlugin, Built>()
+        profile.installed.forEach { stored ->
+            val build =
+                previous[stored] ?: stored.toPlugin()?.let { plugin -> Built(plugin, providerFor(plugin.manifest)) }
+            if (build != null) next[stored] = build
+        }
+        built = next
+        val plugins = pluginsOf(profile) { next[it]?.plugin }
         effective.value = plugins
-        val providers = providersOf(plugins, profile)
+        val providers = providersOf(plugins, profile) { plugin -> next.values.first { it.plugin === plugin }.provider }
         catalog.replace(providers.providers, providers.choices)
         applied.value = profile
     }
@@ -167,13 +191,20 @@ class PluginManager(
             return ProfileProviders(catalog.providers.value, catalog.choices.value)
         }
         val profile = store.state.first().of(profileId)
-        return providersOf(pluginsOf(profile), profile)
+        val known = built
+        return providersOf(
+            pluginsOf(profile) { known[it]?.plugin ?: it.toPlugin() },
+            profile,
+        ) { providerFor(it.manifest) }
     }
 
     /** The plugins [profile] installed, by name. */
-    private fun pluginsOf(profile: ProfilePlugins): List<Plugin> =
+    private fun pluginsOf(
+        profile: ProfilePlugins,
+        parse: (InstalledPlugin) -> Plugin?,
+    ): List<Plugin> =
         profile.installed
-            .mapNotNull { stored -> stored.toPlugin() }
+            .mapNotNull(parse)
             .associateBy { it.id }
             .values
             .sortedBy { it.manifest.name.lowercase() }
@@ -181,10 +212,11 @@ class PluginManager(
     private fun providersOf(
         plugins: List<Plugin>,
         profile: ProfilePlugins,
+        providerOf: (Plugin) -> DevOpsProvider,
     ): ProfileProviders {
         val providerIds = plugins.associate { it.id to it.manifest.providerId() }
         return ProfileProviders(
-            plugins.associate { plugin -> plugin.manifest.providerId() to providerFor(plugin.manifest) },
+            plugins.associate { plugin -> plugin.manifest.providerId() to providerOf(plugin) },
             ProviderChoices(
                 off = profile.off.mapNotNull { providerIds[it] }.toSet(),
                 hiddenPages =
@@ -220,35 +252,60 @@ class PluginManager(
     /** Installs every update that keeps the plugin's hosts and auth; returns those still waiting for approval. */
     suspend fun autoUpdate(index: RegistryIndex): List<Update> {
         val (waiting, silent) = plugins.value.updatesIn(index).partition { it.needsApproval }
-        silent.forEach { update -> prepare(update.entry).onSuccess { if (!it.needsConsent) install(it) } }
+        silent.forEach { update ->
+            prepare(update.entry).onSuccess { if (!it.needsConsent) runCatching { install(it) } }
+        }
         return waiting
     }
 
     /** Downloads and verifies [entry], ready for the consent screen. */
-    suspend fun prepare(entry: IndexEntry): Result<PendingInstall> =
-        registry.manifest(entry).map { verified ->
-            PendingInstall(
-                verified.manifest,
-                verified.json,
-                verified.sha256,
-                PluginSource.REGISTRY,
-                plugins.value.byId(entry.id),
-            )
+    suspend fun prepare(entry: IndexEntry): Result<PendingInstall> {
+        val (target, current) = target(entry.id)
+        return registry.manifest(entry).map { verified ->
+            PendingInstall(verified.manifest, verified.json, verified.sha256, PluginSource.REGISTRY, current, target)
         }
+    }
 
     /** Checks a manifest from outside the registry. Fails unless sideloading is switched on. */
     suspend fun prepareSideload(json: String): Result<PendingInstall> =
         runCatching {
-            if (!profilePlugins.first().allowSideload) throw RegistryException("Turn on installing from files first.")
+            if (!profilePlugins.first().allowSideload) throw RegistryException(SIDELOAD_OFF)
             val manifest = RegistryClient.load(json, "This file")
             val digest = sha256Hex(json.encodeToByteArray())
-            PendingInstall(manifest, json, digest, PluginSource.SIDELOADED, plugins.value.byId(manifest.id))
+            val (target, current) = target(manifest.id)
+            PendingInstall(manifest, json, digest, PluginSource.SIDELOADED, current, target)
         }
 
+    /** The active profile, and its plugin [id] as it is now. */
+    private suspend fun target(id: String): Pair<String, Plugin?> {
+        val target = profileId.first()
+        val current =
+            store.state
+                .first()
+                .of(target)
+                .installed
+                .mapNotNull { it.toPlugin() }
+                .lastOrNull { it.id == id }
+        return target to current
+    }
+
+    /**
+     * Installs [pending] into the profile it was prepared for. Fails, installing nothing, when that profile's plugin
+     * changed since (the consent screen showed what it replaces), or when it is sideloaded and the profile no longer
+     * allows that.
+     */
     suspend fun install(pending: PendingInstall) {
         val stored = InstalledPlugin(pending.json, pending.source, pending.sha256)
-        store.updateProfile(profileId.first()) { plugins ->
-            plugins.copy(installed = plugins.installed.filterNot { it.toPlugin()?.id == pending.manifest.id } + stored)
+        store.updateProfile(pending.profileId ?: profileId.first()) { plugins ->
+            if (pending.source == PluginSource.SIDELOADED && !plugins.allowSideload) {
+                throw RegistryException(SIDELOAD_OFF)
+            }
+            val (replaced, kept) = plugins.installed.partition { it.toPlugin()?.id == pending.manifest.id }
+            val now = replaced.lastOrNull()?.toPlugin()
+            if (pending.profileId != null && now?.manifest != pending.current?.manifest) {
+                throw RegistryException("${pending.manifest.name} changed while you were looking. Try again.")
+            }
+            plugins.copy(installed = kept + stored)
         }
     }
 
@@ -331,12 +388,16 @@ class PluginManager(
         store.updateProfile(profileId.first()) { it.copy(allowSideload = allow) }
     }
 
+    private class Built(
+        val plugin: Plugin,
+        val provider: DevOpsProvider,
+    )
+
     private companion object {
         const val CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
+        const val SIDELOAD_OFF = "Turn on installing from files first."
     }
 }
-
-private fun List<Plugin>.byId(id: String): Plugin? = firstOrNull { it.id == id }
 
 private fun VerifiedManifest.toInstalled() = InstalledPlugin(json, PluginSource.REGISTRY, sha256)
 

@@ -23,6 +23,8 @@ class Fixtures(
 ) {
     /** The file for [url] and its status, or null. */
     fun find(url: Url): Pair<File, HttpStatusCode>? {
+        // A manifest under review must not read files outside [dir]: no `.` or `..` segments, which Url keeps as is.
+        if (url.encodedPath.split('/').any { it == "." || it == ".." } || '\\' in url.encodedPath) return null
         val path = url.host + url.encodedPath
         val query =
             url.parameters
@@ -30,11 +32,14 @@ class Fixtures(
                 .sorted()
                 .joinToString("&") { name -> "$name=${url.parameters[name]}" }
         val bases = listOfNotNull("$path?$query".takeIf { query.isNotEmpty() }, path)
-        return bases.firstNotNullOfOrNull { base ->
-            dir.resolve("$base.json").takeIf { it.isFile }?.let { it to HttpStatusCode.OK }
-                ?: withStatus(base)
-        }
+        return bases
+            .firstNotNullOfOrNull { base ->
+                dir.resolve("$base.json").takeIf { it.isFile }?.let { it to HttpStatusCode.OK }
+                    ?: withStatus(base)
+            }?.takeIf { (file, _) -> file.canonicalFile.startsWith(root) }
     }
+
+    private val root by lazy { dir.canonicalFile }
 
     private fun withStatus(base: String): Pair<File, HttpStatusCode>? {
         val file = dir.resolve(base)

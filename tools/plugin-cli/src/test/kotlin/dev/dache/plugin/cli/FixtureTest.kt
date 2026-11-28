@@ -49,6 +49,18 @@ class FixtureTest {
     }
 
     @Test
+    fun aPathCantClimbOutOfTheFixtures() {
+        val outside = dir.resolve("outside.json").apply { writeText("{}") }
+        fixture("api.example.com/v2/items.json", "[]")
+        val fixtures = Fixtures(dir.resolve("api.example.com").also { it.mkdirs() })
+
+        assertTrue(outside.isFile)
+        assertNull(fixtures.find(Url("https://v2/../../outside")))
+        assertNull(Fixtures(dir).find(Url("https://api.example.com/v2/../../outside")))
+        assertNull(Fixtures(dir).find(Url("https://api.example.com/./v2/items")))
+    }
+
+    @Test
     fun testPrintsTheTokenCheckAndTheModels() {
         fixture("api.uptimerobot.com/v3/user/me.json", """{"email": "ops@acme.dev"}""")
         fixture(

@@ -4,6 +4,7 @@ import dev.dache.plugin.api.ManifestJson
 import dev.dache.plugin.api.RegistryIndex
 import java.io.File
 import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.util.Base64
 import kotlin.test.Test
 import kotlin.test.assertContentEquals
@@ -60,6 +61,27 @@ class RegistryTest {
         assertTrue(verify(file.readBytes(), signature, publicKeyOf(publicKey)))
         assertFalse(verify("{ }".toByteArray(), signature, publicKeyOf(publicKey)))
         assertFalse(generated.text.contains(keyFile.readText().trim()))
+    }
+
+    @Test
+    fun keygenWritesAKeyOnlyItsOwnerCanRead() {
+        val keyFile = dir.resolve("owner-only")
+
+        assertTrue(generateKey(keyFile).ok)
+        val view = keyFile.toPath().fileSystem.supportedFileAttributeViews()
+        if ("posix" in view) {
+            assertEquals("rw-------", PosixFilePermissions.toString(Files.getPosixFilePermissions(keyFile.toPath())))
+        }
+    }
+
+    @Test
+    fun keygenNeverWritesThroughALink() {
+        val target = dir.resolve("elsewhere").apply { writeText("") }
+        val link = dir.resolve("link")
+        Files.createSymbolicLink(link.toPath(), target.toPath())
+
+        assertFalse(generateKey(link).ok)
+        assertEquals("", target.readText())
     }
 
     @Test

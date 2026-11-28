@@ -5,6 +5,10 @@ import dev.dache.plugin.api.RegistryIndex
 import dev.dache.plugin.runtime.LoadResult
 import dev.dache.plugin.runtime.ManifestLoader
 import java.io.File
+import java.io.IOException
+import java.nio.file.FileAlreadyExistsException
+import java.nio.file.Files
+import java.nio.file.attribute.PosixFilePermissions
 import java.security.KeyFactory
 import java.security.KeyPairGenerator
 import java.security.MessageDigest
@@ -102,7 +106,6 @@ fun signFile(
 
 /** Writes a new private key to [out], readable by its owner only, and returns the public key to pin. */
 fun generateKey(out: File): Outcome {
-    if (out.exists()) return Outcome("${out.path} exists; not overwriting a key", ok = false)
     val pair = KeyPairGenerator.getInstance(ALGORITHM).generateKeyPair()
     val seed =
         pair.private.encoded
@@ -112,13 +115,37 @@ fun generateKey(out: File): Outcome {
         pair.public.encoded
             .takeLast(RAW_KEY_SIZE)
             .toByteArray()
-    out.writeText(Base64.getEncoder().encodeToString(seed) + "\n")
-    out.setReadable(false, false)
-    out.setReadable(true, true)
-    out.setWritable(false, false)
-    out.setWritable(true, true)
+    // Created owner-only in one step, and only if nothing (not even a symlink) is there, so no one else can open it
+    // before the key is in it. Without POSIX permissions, java.io's owner-only flags are the best there is.
+    val path = out.toPath()
+    val created =
+        runCatching {
+            if (path.fileSystem.supportedFileAttributeViews().contains("posix")) {
+                Files.createFile(path, PosixFilePermissions.asFileAttribute(OWNER_ONLY))
+            } else {
+                Files.createFile(path).also {
+                    val file = it.toFile()
+                    val ownerOnly =
+                        file.setReadable(false, false) &&
+                            file.setReadable(true, true) &&
+                            file.setWritable(false, false) &&
+                            file.setWritable(true, true)
+                    if (!ownerOnly) {
+                        file.delete()
+                        throw IOException("can't make it readable by its owner only")
+                    }
+                }
+            }
+        }.getOrElse {
+            val reason =
+                if (it is FileAlreadyExistsException) "exists; not overwriting a key" else "failed: ${it.message}"
+            return Outcome("${out.path} $reason", ok = false)
+        }
+    Files.write(created, (Base64.getEncoder().encodeToString(seed) + "\n").toByteArray())
     return Outcome("private key written to ${out.path}\npublic key: ${Base64.getEncoder().encodeToString(point)}", true)
 }
+
+private val OWNER_ONLY = PosixFilePermissions.fromString("rw-------")
 
 fun sign(
     data: ByteArray,
