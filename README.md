@@ -1,4 +1,4 @@
-# Dache
+# dache
 
 One dashboard for the hosting, DNS, CI, server and uptime services you use. Kotlin Multiplatform: Android and Linux desktop share one Compose UI.
 
@@ -57,7 +57,7 @@ Debug request logging: debuggable Android builds log every plugin request to Log
 
 ## Plugins
 
-Every provider is a plugin: one JSON manifest that names the hosts it may call, where the token goes and how list endpoints map onto Dache's models. No code runs from a manifest, and the engine sends only GET requests outside the actions a manifest declares. To write one, start with [docs/writing-a-plugin.md](docs/writing-a-plugin.md) and the template in `docs/plugin-template/`; [docs/manifest-reference.md](docs/manifest-reference.md) covers every key: expressions, paging, kinds, `forEach`, account settings, permissions, pages and rate limits.
+Every provider is a plugin: one JSON manifest that names the hosts it may call, where the token goes and how list endpoints map onto dache's models. No code runs from a manifest, and the engine sends only GET requests outside the actions a manifest declares. To write one, start with [docs/writing-a-plugin.md](docs/writing-a-plugin.md) and the template in `docs/plugin-template/`; [docs/manifest-reference.md](docs/manifest-reference.md) covers every key: expressions, paging, kinds, `forEach`, account settings, permissions, pages and rate limits.
 
 ## Plugin registry
 
@@ -69,7 +69,7 @@ Once a day the app checks the registry and installs updates that keep a plugin's
 
 ## Background checks
 
-**Manage accounts → Background checks** refreshes every account on a schedule while Dache is closed and notifies about failed deploys, monitors going down and failed CI runs. The first check only records what is already wrong; after that each problem notifies once, and again only if it clears and comes back.
+**Manage accounts → Background checks** refreshes every account on a schedule while dache is closed and notifies about failed deploys, monitors going down and failed CI runs. The first check only records what is already wrong; after that each problem notifies once, and again only if it clears and comes back.
 
 - **Android:** WorkManager, every 15 minutes to 3 hours while online. Turning it on asks for the notification permission (Android 13+).
 - **Linux:** a systemd user timer, `~/.config/systemd/user/dache-check.timer`, runs `dache --check` (the same check, no window) and alerts through `notify-send`. Turning checks off disables and deletes the units. The check keeps what it already reported in `~/.local/share/dache/reported-alerts`, so it never writes the app's own settings file.
@@ -111,7 +111,7 @@ Every chart has a **Table** toggle with the same numbers.
 ## Trying it
 
 - Every provider needs a real token. Add it under **Manage accounts**. For a Vercel team, also enter the team slug (the part after `vercel.com/` on the team's dashboard); leave it blank for your personal account.
-- Widgets: long-press the home screen → Widgets → Dache.
+- Widgets: long-press the home screen → Widgets → dache.
 
 ## License
 

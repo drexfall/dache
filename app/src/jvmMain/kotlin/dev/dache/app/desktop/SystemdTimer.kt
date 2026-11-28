@@ -29,7 +29,7 @@ fun interface CommandRunner {
 /**
  * Background checks on Linux: a systemd user timer that runs `dache --check` every [AlertSettings.intervalMinutes].
  * [apply] writes and enables the units while checks are on, and disables and deletes them when they're off.
- * [launcher] is the command that starts Dache, from [currentLauncher]. The service has no network ordering:
+ * [launcher] is the command that starts dache, from [currentLauncher]. The service has no network ordering:
  * `network-online.target` isn't reachable from a user unit, so a check that runs before the network is up simply
  * fails that account and the next run, [AlertSettings.intervalMinutes] later, reports what it finds.
  */
@@ -103,7 +103,7 @@ class SystemdTimer(
             "\"" + arg.replace("\\", "\\\\").replace("\"", "\\\"").replace("%", "%%") + "\""
 
         /**
-         * How to start this Dache again: the AppImage, the packaged launcher, or the running JVM with its class path.
+         * How to start this dache again: the AppImage, the packaged launcher, or the running JVM with its class path.
          */
         fun currentLauncher(env: (String) -> String? = System::getenv): List<String> =
             env("APPIMAGE")?.let { listOf(it) }

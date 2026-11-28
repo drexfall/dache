@@ -24,7 +24,7 @@ class TrayNotifier : DesktopNotifier {
         if (alerts.isEmpty() || !isGranted()) return
         val tray = SystemTray.getSystemTray()
         val icon =
-            TrayIcon(BufferedImage(ICON_SIZE, ICON_SIZE, BufferedImage.TYPE_INT_ARGB), "Dache").apply {
+            TrayIcon(BufferedImage(ICON_SIZE, ICON_SIZE, BufferedImage.TYPE_INT_ARGB), "dache").apply {
                 isImageAutoSize =
                     true
             }

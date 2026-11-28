@@ -63,7 +63,7 @@ fun main(args: Array<String>) {
         )
     if (headless) exitProcess(runCheck(container, platform.notifier))
     val timerProblem = MutableStateFlow<String?>(null)
-    // Keep the system's schedule in step with the setting, and its launcher pointing at this copy of Dache.
+    // Keep the system's schedule in step with the setting, and its launcher pointing at this copy of dache.
     container.scope.launch(Dispatchers.IO) {
         container.alertStore.alertSettings
             .distinctUntilChanged()

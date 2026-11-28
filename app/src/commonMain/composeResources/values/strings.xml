@@ -1,5 +1,5 @@
 <resources>
-    <string name="app_name">Dache</string>
+    <string name="app_name">dache</string>
 
     <string name="nav_accounts_header">Accounts</string>
     <string name="nav_add_account">Add account</string>
@@ -178,7 +178,7 @@
     <string name="action_collapse">Hide details</string>
     <string name="action_retry">Retry</string>
 
-    <string name="link_dialog_title">Leave Dache?</string>
+    <string name="link_dialog_title">Leave dache?</string>
     <string name="link_dialog_body">This opens %1$s in your browser.</string>
     <string name="link_dialog_dont_ask">Don’t ask again</string>
     <string name="link_dialog_open">Open</string>
@@ -273,14 +273,14 @@
     <string name="permission_unchecked">%1$s: couldn’t check</string>
     <string name="action_check_again">Check again</string>
     <string name="error_help_unauthorized">The provider rejected the token. Create a new read-only token and connect the account again.</string>
-    <string name="error_help_rate_limited">The provider asked Dache to slow down. Data from the last successful refresh stays on screen.</string>
+    <string name="error_help_rate_limited">The provider asked dache to slow down. Data from the last successful refresh stays on screen.</string>
     <string name="error_help_unknown">Something unexpected happened. Retry, and if it keeps failing, check the provider’s status page.</string>
     <string name="stat_nothing_listed">Nothing to list.</string>
     <string name="stat_last_14_days_total">Last 14 days</string>
     <string name="stat_avg_per_day">Average per day</string>
 
     <string name="pref_app_lock">App lock</string>
-    <string name="pref_app_lock_body">Ask for your fingerprint, face or screen lock when you open Dache.</string>
+    <string name="pref_app_lock_body">Ask for your fingerprint, face or screen lock when you open dache.</string>
     <string name="pref_app_lock_unavailable">Set a screen lock on this device to use app lock.</string>
     <string name="pref_lock_timeout">Lock after leaving the app</string>
     <string name="lock_timeout_immediately">Immediately</string>
@@ -288,11 +288,11 @@
     <string name="lock_timeout_five_minutes">After 5 minutes</string>
     <string name="pref_hide_widget_details">Hide names on widgets</string>
     <string name="pref_hide_widget_details_body">Widgets show counts only, since anyone can see your home screen.</string>
-    <string name="lock_title">Dache is locked</string>
+    <string name="lock_title">dache is locked</string>
     <string name="lock_body">Unlock with your fingerprint, face or screen lock.</string>
     <string name="action_unlock">Unlock</string>
     <string name="integrity_title">This device’s protections are weakened</string>
-    <string name="integrity_body">Other apps, or someone holding the phone, could read your tokens more easily than on a locked-down device. Dache keeps working. Give tokens here an expiry date, and revoke them if the phone leaves your hands.</string>
+    <string name="integrity_body">Other apps, or someone holding the phone, could read your tokens more easily than on a locked-down device. dache keeps working. Give tokens here an expiry date, and revoke them if the phone leaves your hands.</string>
     <string name="integrity_note_title">Device protections are weakened</string>
     <string name="integrity_note_body">Tokens on this device are easier to read for other apps.</string>
     <string name="integrity_su_binary">An su binary is installed</string>
@@ -321,7 +321,7 @@
     <string name="plugin_unverified">Unverified</string>
     <string name="plugin_update_reviews">Changes the hosts it calls or how it sends the token, so you’ll review it first.</string>
     <string name="plugin_remove_title">Remove %1$s?</string>
-    <string name="plugin_remove_body_bundled">Dache goes back to its built-in version of this plugin.</string>
+    <string name="plugin_remove_body_bundled">dache goes back to its built-in version of this plugin.</string>
     <string name="plugin_remove_body_only">Accounts that use it stop refreshing until you install it again. Their tokens stay stored.</string>
     <string name="plugin_remove_description">Remove %1$s</string>
     <string name="plugin_link_label">Link to a manifest (https://…)</string>
@@ -334,9 +334,9 @@
     <string name="consent_install_title">Install %1$s %2$s?</string>
     <string name="consent_update_title">Update %1$s to %2$s?</string>
     <string name="consent_verified">Verified</string>
-    <string name="consent_verified_body">Published through Dache’s signed registry, and checked against it.</string>
+    <string name="consent_verified_body">Published through dache’s signed registry, and checked against it.</string>
     <string name="consent_unverified">Unverified</string>
-    <string name="consent_unverified_body">From a link or file. Nobody has reviewed it and Dache can’t tell who wrote it.</string>
+    <string name="consent_unverified_body">From a link or file. Nobody has reviewed it and dache can’t tell who wrote it.</string>
     <string name="consent_publisher">Publisher</string>
     <string name="consent_no_publisher">Not stated</string>
     <string name="consent_hosts">Contacts only these hosts</string>
@@ -352,8 +352,8 @@
     <string name="consent_accounts_body">These accounts’ saved tokens will be sent to the hosts above, in the way shown. If you don’t expect that, cancel and remove the accounts first.</string>
     <string name="consent_accounts_confirm">Send these accounts’ tokens to this plugin</string>
     <string name="alerts_title">Background checks</string>
-    <string name="alerts_body">Checks your accounts while Dache is closed and notifies you when something breaks.</string>
-    <string name="alerts_denied">Dache isn’t allowed to show notifications, so background checks stay off.</string>
+    <string name="alerts_body">Checks your accounts while dache is closed and notifies you when something breaks.</string>
+    <string name="alerts_denied">dache isn’t allowed to show notifications, so background checks stay off.</string>
     <string name="action_open_notification_settings">Open notification settings</string>
     <string name="alerts_every">Check every</string>
     <string name="alerts_interval_minutes">%1$d min</string>
@@ -361,8 +361,8 @@
     <string name="alerts_deploys">Failed deploys</string>
     <string name="alerts_monitors">Monitors going down</string>
     <string name="alerts_ci">Failed CI runs</string>
-    <string name="alerts_timer">Runs as the systemd user timer %1$s, also while Dache is closed.</string>
-    <string name="alerts_timer_windows">Runs as the scheduled task “%1$s”, also while Dache is closed.</string>
+    <string name="alerts_timer">Runs as the systemd user timer %1$s, also while dache is closed.</string>
+    <string name="alerts_timer_windows">Runs as the scheduled task “%1$s”, also while dache is closed.</string>
     <string name="alerts_timer_failed">Background checks couldn’t be scheduled: %1$s</string>
     <string name="action_back">Back</string>
     <string name="action_close">Close</string>
@@ -370,19 +370,19 @@
     <string name="action_run">%1$s</string>
     <string name="action_review_title">Review: %1$s</string>
     <string name="action_review_changes">Changes</string>
-    <string name="action_review_request">Request Dache will send</string>
+    <string name="action_review_request">Request dache will send</string>
     <string name="action_permission">Needs the token permission %1$s.</string>
-    <string name="action_destructive_warning">This can’t be undone from Dache. You’ll confirm with your device lock.</string>
+    <string name="action_destructive_warning">This can’t be undone from dache. You’ll confirm with your device lock.</string>
     <string name="action_done_body">Done. The dashboard is refreshing to show the change.</string>
     <string name="actions_heading">Actions</string>
     <string name="actions_deployment">%1$s · %2$s</string>
-    <string name="action_destructive_typed">This can’t be undone from Dache. Type the name below to confirm.</string>
+    <string name="action_destructive_typed">This can’t be undone from dache. Type the name below to confirm.</string>
     <string name="action_type_to_confirm">Type %1$s to confirm</string>
     <string name="write_log_title">Recent changes</string>
-    <string name="write_log_empty">Nothing changed from Dache yet.</string>
+    <string name="write_log_empty">Nothing changed from dache yet.</string>
     <string name="write_log_failed">failed: %1$s</string>
     <string name="error_untrusted_certificate">The server’s certificate isn’t trusted by this device.</string>
-    <string name="trust_certificate_body">The server presented a certificate this device doesn’t trust, usually a self-signed one. Compare its SHA-256 fingerprint with the one on the server before trusting it. Dache will then accept only this certificate from the server.</string>
+    <string name="trust_certificate_body">The server presented a certificate this device doesn’t trust, usually a self-signed one. Compare its SHA-256 fingerprint with the one on the server before trusting it. dache will then accept only this certificate from the server.</string>
     <string name="action_trust_certificate">Trust this certificate</string>
     <string name="page_range">%1$d–%2$d of %3$d</string>
     <string name="page_previous">Previous page</string>
