@@ -50,13 +50,21 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="dache-nearby" />
             </intent-filter>
-            <!-- A nearby link shared as text, from a chat that doesn't make it tappable. -->
+        </activity>
+
+        <!-- A nearby link shared as text, from a chat that doesn't make it tappable. Any text can be shared here, so
+             the share sheet names what this is for rather than offering dache for everything. -->
+        <activity-alias
+            android:name=".ReceiveNearbyLink"
+            android:exported="true"
+            android:label="@string/share_target_label"
+            android:targetActivity=".MainActivity">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />
                 <data android:mimeType="text/plain" />
             </intent-filter>
-        </activity>
+        </activity-alias>
 
         <receiver
             android:name=".widget.SummaryWidgetReceiver"
