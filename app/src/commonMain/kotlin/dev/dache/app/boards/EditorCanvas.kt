@@ -122,10 +122,7 @@ fun EditorCanvas(
     val density = LocalDensity.current
     val now = remember(dashboard.lastUpdated) { Clock.System.now() }
     BoxWithConstraints(
-        modifier.background(colors.grid.copy(alpha = 0.35f)).onGloballyPositioned {
-            geometry.viewport =
-                it
-        },
+        modifier.background(colors.grid.copy(alpha = 0.35f)).onGloballyPositioned { geometry.viewport = it },
     ) {
         // The board's own background, so what the editor shows is what the board will.
         BoardBackdrop(background) {

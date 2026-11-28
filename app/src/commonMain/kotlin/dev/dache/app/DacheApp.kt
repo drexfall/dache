@@ -222,6 +222,8 @@ private fun DacheContent(
     val profiles by profilesViewModel.profiles.collectAsStateWithLifecycle()
     val boardsViewModel = viewModel { BoardsViewModel(container.boardRepository) }
     val boards by boardsViewModel.boards.collectAsStateWithLifecycle()
+    // One instance: a new one each recomposition would be a changed static local, recomposing everything under it.
+    val backgroundImages = remember(container) { BackgroundImages(container.backgroundImages::load) }
     val state by dashboardViewModel.state.collectAsStateWithLifecycle()
     val accountsState by accountsViewModel.state.collectAsStateWithLifecycle()
     val tokenChecks by accountsViewModel.tokenChecks.collectAsStateWithLifecycle()
@@ -259,7 +261,7 @@ private fun DacheContent(
             LocalActionHost provides actionHost,
             LocalStaleAfter provides staleAfter(alertSettings),
             LocalProviderIcons provides providerIcons,
-            LocalBackgroundImages provides BackgroundImages(container.backgroundImages::load),
+            LocalBackgroundImages provides backgroundImages,
         ) {
             ExternalLinkHost(confirm = confirmLinks, onStopAsking = { container.setConfirmExternalLinks(false) }) {
                 val sidebar: @Composable (

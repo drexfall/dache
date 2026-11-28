@@ -146,11 +146,7 @@ fun BoardScreen(
         }
         val navigator = LocalAppNavigator.current
         StatusBanner(state.statuses.values) { status ->
-            state.accounts.firstOrNull { it.providerId == status.providerId }?.let {
-                navigator.openAccount(
-                    it.id,
-                )
-            }
+            state.accounts.firstOrNull { it.providerId == status.providerId }?.let { navigator.openAccount(it.id) }
         }
         state.results.filter { it.error != null }.forEach { ProviderErrorCard(it, onRefresh) }
         if (board.widgets.isEmpty()) {
@@ -159,9 +155,7 @@ fun BoardScreen(
                 title = stringResource(Res.string.board_empty_title),
                 body = stringResource(Res.string.board_empty_body),
             ) {
-                OutlinedButton(
-                    onClick = { onEdit(null) },
-                ) { Text(stringResource(Res.string.board_open_editor)) }
+                OutlinedButton(onClick = { onEdit(null) }) { Text(stringResource(Res.string.board_open_editor)) }
             }
         } else {
             if (LocalFormFactor.current == FormFactor.COMPACT) {
