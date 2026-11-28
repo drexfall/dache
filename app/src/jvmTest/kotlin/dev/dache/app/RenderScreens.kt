@@ -20,6 +20,7 @@ import dev.dache.app.plugins.PluginsScreen
 import dev.dache.app.plugins.PluginsViewModel
 import dev.dache.app.ui.components.LinkOpener
 import dev.dache.app.ui.components.LocalLinkOpener
+import dev.dache.app.ui.fixturePlugins
 import dev.dache.app.ui.layout.FormFactor
 import dev.dache.app.ui.layout.LocalFormFactor
 import dev.dache.app.ui.theme.DacheTheme
@@ -37,7 +38,7 @@ import dev.dache.core.model.ProviderId
 import dev.dache.core.model.ResourceRef
 import dev.dache.core.provider.ProviderCatalog
 import dev.dache.core.provider.mock.MockProvider
-import dev.dache.plugin.registry.BundledPlugins
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.registry.PendingInstall
 import dev.dache.plugin.registry.Plugin
 import dev.dache.plugin.registry.PluginManager
@@ -173,13 +174,12 @@ class RenderScreens {
         PluginManager(
             store =
                 object : PluginStore {
-                    override val state = MutableStateFlow(PluginState())
+                    override val state = MutableStateFlow(fixturePlugins())
 
                     override suspend fun update(transform: (PluginState) -> PluginState) = state.update(transform)
                 },
             catalog = ProviderCatalog(),
             registry = registry,
-            bundled = BundledPlugins.manifests,
             providerFor = { MockProvider(it.providerId(), InMemoryTokenVault()) },
         ).also {
             runBlocking {
@@ -190,8 +190,8 @@ class RenderScreens {
 
     /** A verified update that adds a host, and an unverified sideload. */
     private fun consents(): List<Pair<String, PendingInstall>> {
-        val netlify = BundledPlugins.manifests.first { it.id == "netlify" }
-        val current = Plugin(netlify, PluginSource.BUNDLED)
+        val netlify = FixturePlugins.manifests.first { it.id == "netlify" }
+        val current = Plugin(netlify, PluginSource.REGISTRY)
         val update = netlify.copy(version = "2.0.0", hosts = netlify.hosts + "uploads.netlify.com")
         val sideload = netlify.copy(id = "acme", name = "Acme Cloud", publisher = null, hosts = listOf("api.acme.dev"))
         return listOf(

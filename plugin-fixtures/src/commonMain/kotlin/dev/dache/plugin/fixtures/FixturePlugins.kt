@@ -1,4 +1,4 @@
-package dev.dache.plugin.registry
+package dev.dache.plugin.fixtures
 
 import dev.dache.core.model.ProviderId
 import dev.dache.core.provider.DevOpsProvider
@@ -10,19 +10,25 @@ import dev.dache.plugin.runtime.RequestLogger
 import dev.dache.plugin.runtime.providerFor
 import io.ktor.client.HttpClient
 
-/** Plugins that ship inside the app. Their manifests live in `plugin-registry/manifests`. */
-object BundledPlugins {
-    /** Every bundled manifest. One that fails validation is a build bug, so this throws instead of skipping it. */
+/**
+ * Copies of the registry's plugins, for tests: the app ships none. Their manifests live in
+ * `plugin-fixtures/manifests`; the published ones live in the dache-plugins registry.
+ */
+object FixturePlugins {
+    /** Every fixture manifest, by file name. */
+    val json: Map<String, String> get() = fixtureManifestJson
+
+    /** Every fixture manifest. One that fails validation is a bug in the fixture, so this throws. */
     val manifests: List<PluginManifest> by lazy {
-        bundledManifestJson.map { (name, json) ->
+        fixtureManifestJson.map { (name, json) ->
             when (val result = ManifestLoader.load(json)) {
                 is LoadResult.Loaded -> result.manifest
-                is LoadResult.Invalid -> error("Bundled manifest $name is invalid: ${result.problems}")
+                is LoadResult.Invalid -> error("Fixture manifest $name is invalid: ${result.problems}")
             }
         }
     }
 
-    /** A provider for each bundled manifest. */
+    /** A provider for each fixture manifest. */
     fun providers(
         vault: TokenVault,
         client: HttpClient,

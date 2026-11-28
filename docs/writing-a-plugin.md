@@ -72,14 +72,16 @@ EXAMPLE_TOKEN=… ./gradlew -q :tools:plugin-cli:run --args="run $PWD/my-plugin.
 
 The token is read from the environment variable only, so it stays out of shell history.
 
-## Bundling a plugin with the app
+## Publishing a plugin
 
-Bundled plugins live in `plugin-registry/manifests/`. The manifest is the whole provider: its id, display name, dashboard URL, token page and token help all come from the file, so nothing in the app's code names it. A bundled plugin needs, in the same change:
+The app ships no plugins: every one comes from the signed registry, [`drexfall/dache-plugins`](https://github.com/drexfall/dache-plugins), whose README covers publishing. The manifest is the whole provider: its id, display name, dashboard URL, token page and token help all come from the file, so nothing in the app's code names it.
 
-- the manifest in `plugin-registry/manifests/<id>.json`;
+The tests here run against copies of the registry's manifests in `plugin-fixtures/manifests/`. A plugin worth testing in this repo needs, alongside its registry release:
+
+- its manifest copied to `plugin-fixtures/manifests/<id>.json`;
 - a test in `plugin-registry/src/commonTest` with recorded responses, like `GitHubPluginTest`, so a provider API change shows up as a failing test rather than an empty page.
 
-`./gradlew test` loads every bundled manifest, and fails if one doesn't validate.
+`./gradlew test` loads every fixture manifest, and fails if one doesn't validate.
 
 ## Actions (writes)
 

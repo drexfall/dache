@@ -9,6 +9,7 @@ import dev.dache.core.model.ProviderError
 import dev.dache.core.model.ProviderId
 import dev.dache.core.model.ServerStatus
 import dev.dache.core.provider.DevOpsProvider
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.runtime.http.createPluginHttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -48,11 +49,11 @@ class DigitalOceanPluginTest {
                     }
                 respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
             }
-        return checkNotNull(BundledPlugins.providers(vault, createPluginHttpClient(engine))[ProviderId.DIGITALOCEAN])
+        return checkNotNull(FixturePlugins.providers(vault, createPluginHttpClient(engine))[ProviderId.DIGITALOCEAN])
     }
 
     @Test
-    fun bundledManifestLoads() {
+    fun fixtureManifestLoads() {
         val provider = digitalOcean()
 
         assertEquals(

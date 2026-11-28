@@ -7,6 +7,7 @@ import dev.dache.core.model.DeployStatus
 import dev.dache.core.model.ProviderError
 import dev.dache.core.model.ProviderId
 import dev.dache.core.provider.DevOpsProvider
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.runtime.http.createPluginHttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -51,13 +52,13 @@ class NetlifyPluginTest {
                     }
                 respond(body, status, headersOf(HttpHeaders.ContentType, "application/json"))
             }
-        val providers = BundledPlugins.providers(vault, createPluginHttpClient(engine))
+        val providers = FixturePlugins.providers(vault, createPluginHttpClient(engine))
         return checkNotNull(providers[ProviderId.NETLIFY])
     }
 
     @Test
-    fun bundledManifestLoads() {
-        val manifest = BundledPlugins.manifests.single { it.id == "netlify" }
+    fun fixtureManifestLoads() {
+        val manifest = FixturePlugins.manifests.single { it.id == "netlify" }
 
         assertEquals(listOf("api.netlify.com"), manifest.hosts)
         assertEquals(

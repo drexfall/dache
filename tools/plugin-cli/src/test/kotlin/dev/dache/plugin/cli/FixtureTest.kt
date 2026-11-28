@@ -15,7 +15,7 @@ import kotlin.test.assertTrue
 
 class FixtureTest {
     private val dir = Files.createTempDirectory("dache-fixtures").toFile()
-    private val uptimeRobot = File("../../plugin-registry/manifests/uptimerobot.json")
+    private val uptimeRobot = File("../../plugin-fixtures/manifests/uptimerobot.json")
 
     private fun fixture(
         name: String,
@@ -86,7 +86,7 @@ class FixtureTest {
 
     @Test
     fun aSelfHostedManifestTalksToTheServerSetting() {
-        val proxmox = File("../../plugin-registry/manifests/proxmox.json")
+        val proxmox = File("../../plugin-fixtures/manifests/proxmox.json")
         // Recorded under the server's host only, so the refresh passes only if every request went there.
         fixture("pve.lan/api2/json/version.json", """{"data": {"version": "8.2.4"}}""")
         fixture(
@@ -103,7 +103,7 @@ class FixtureTest {
 
     @Test
     fun aSelfHostedManifestWithoutAServerKeepsThePlaceholderHost() {
-        val proxmox = File("../../plugin-registry/manifests/proxmox.json")
+        val proxmox = File("../../plugin-fixtures/manifests/proxmox.json")
         fixture("self.hosted/api2/json/version.json", """{"data": {"version": "8.2.4"}}""")
         fixture("self.hosted/api2/json/cluster/resources.json", """{"data": []}""")
         val client = createPluginHttpClient(Fixtures(dir).engine())
