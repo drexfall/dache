@@ -7,19 +7,25 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -38,10 +44,14 @@ import dev.dache.app.resources.background_title
 import dev.dache.app.resources.background_too_large
 import dev.dache.app.resources.background_upload
 import dev.dache.app.resources.background_uploaded
+import dev.dache.app.resources.widget_field_frosted
+import dev.dache.app.resources.widget_field_opacity
 import dev.dache.core.boards.BoardBackground
+import dev.dache.core.boards.Widget
 import dev.dache.core.model.IconFormat
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
+import kotlin.math.roundToInt
 
 /**
  * A board's background: none, one of [BackgroundPresets] (each previewed as it moves), the uploaded image, or an
@@ -142,3 +152,37 @@ private val BACKGROUND_FORMATS = setOf(IconFormat.PNG, IconFormat.JPEG, IconForm
 
 private val TILE_WIDTH = 64.dp
 private val TILE_HEIGHT = 44.dp
+
+/** How much of the board's background shows through [widget]'s card, saved once let go, and whether it's frosted. */
+@Composable
+internal fun GlassFields(
+    widget: Widget,
+    change: (Widget) -> Unit,
+) {
+    var opacity by remember(widget.id, widget.opacity) { mutableFloatStateOf(widget.opacity) }
+    Field(stringResource(Res.string.widget_field_opacity, (opacity * PERCENT).roundToInt())) {
+        Slider(
+            value = opacity,
+            onValueChange = { opacity = it },
+            onValueChangeFinished = { change(widget.copy(opacity = opacity)) },
+            valueRange = Widget.MIN_OPACITY..1f,
+        )
+    }
+    Row(
+        Modifier.fillMaxWidth().toggleable(
+            value = widget.frosted,
+            role = Role.Switch,
+            onValueChange = { change(widget.copy(frosted = it)) },
+        ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            stringResource(Res.string.widget_field_frosted),
+            Modifier.weight(1f),
+            style = MaterialTheme.typography.labelLarge,
+        )
+        Switch(checked = widget.frosted, onCheckedChange = null)
+    }
+}
+
+private const val PERCENT = 100

@@ -7,9 +7,10 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,11 +18,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -46,7 +58,12 @@ import dev.dache.app.resources.editor_category_delivery
 import dev.dache.app.resources.editor_category_monitoring
 import dev.dache.app.resources.editor_category_resources
 import dev.dache.app.resources.editor_library
+import dev.dache.app.resources.editor_library_clear
 import dev.dache.app.resources.editor_library_hint
+import dev.dache.app.resources.editor_library_no_match
+import dev.dache.app.resources.editor_library_search
+import dev.dache.app.ui.components.ExpandableBody
+import dev.dache.app.ui.components.ExpandableHeader
 import dev.dache.app.ui.theme.LocalChartColors
 import dev.dache.core.boards.Datapoint
 import dev.dache.core.boards.Widget
@@ -54,12 +71,12 @@ import dev.dache.core.boards.WidgetChart
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
-/** One widget in the library: a datapoint drawn a particular way, at a sensible starting width. */
+/** One widget in the library: a datapoint drawn a particular way; it starts at its chart's default size. */
 data class LibraryEntry(
     val datapoint: Datapoint,
     val chart: WidgetChart,
 ) {
-    fun template(): Widget = Widget("", datapoint, chart, span = if (chart == WidgetChart.STAT) 1 else 2).normalized()
+    fun template(): Widget = Widget("", datapoint, chart).normalized()
 }
 
 /** The library's sections, each with the widgets most worth starting from. */
@@ -95,11 +112,19 @@ val WIDGET_LIBRARY: List<Pair<StringResource, List<LibraryEntry>>> =
             ),
     )
 
+/** A library section as shown: its [entries] that match the search, and whether it's open. */
+private class Section(
+    val key: String,
+    val label: String,
+    val entries: List<LibraryEntry>,
+    val expanded: Boolean,
+)
+
 /**
- * The widgets to build a board from. Drag one onto the canvas to place it, or tap it to add it at the end. A side
- * panel on wide screens; a strip along the bottom, scrolling sideways, on narrow ones ([horizontal]).
+ * The widgets to build a board from, in sections that fold away, with a search over their names, chart kinds and
+ * sections. Drag one onto the canvas to place it, or tap it to add it in the first free spot. A side panel on wide
+ * screens; a strip along the bottom, scrolling sideways, on narrow ones ([horizontal]).
  */
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun WidgetLibrary(
     state: BoardEditorState,
@@ -108,57 +133,154 @@ fun WidgetLibrary(
     modifier: Modifier = Modifier,
 ) {
     val colors = LocalChartColors.current
-    val header: @Composable () -> Unit = {
+    var query by rememberSaveable { mutableStateOf("") }
+    var collapsed by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val sections = librarySections(query, collapsed)
+    val toggle = { key: String -> collapsed = if (key in collapsed) collapsed - key else collapsed + key }
+    val noMatch: @Composable () -> Unit = {
+        if (sections.isEmpty()) {
+            Text(
+                stringResource(Res.string.editor_library_no_match, query.trim()),
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.secondaryText,
+            )
+        }
+    }
+    val title: @Composable () -> Unit = {
         Text(stringResource(Res.string.editor_library), style = MaterialTheme.typography.titleSmall)
-        Text(
-            stringResource(Res.string.editor_library_hint),
-            style = MaterialTheme.typography.bodySmall,
-            color = colors.secondaryText,
-        )
     }
     if (horizontal) {
-        Column(modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Column(Modifier.padding(horizontal = 16.dp)) { header() }
+        // The strip is short: the title and search share a line, and the hint is left to the vertical panel.
+        Column(modifier.padding(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(Modifier.padding(horizontal = 16.dp)) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    title()
+                    LibrarySearch(query, onChange = { query = it }, Modifier.weight(1f))
+                }
+                noMatch()
+            }
             Row(
                 Modifier.horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
                 horizontalArrangement = Arrangement.spacedBy(16.dp),
             ) {
-                WIDGET_LIBRARY.forEach { (category, entries) ->
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        CategoryLabel(category)
-                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            entries.forEach { LibraryTile(it, state, geometry, Modifier.width(COMPACT_TILE_WIDTH)) }
+                sections.forEach { section ->
+                    Column {
+                        SectionHeader(section, onToggle = { toggle(section.key) })
+                        ExpandableBody(section.expanded) {
+                            Row(
+                                Modifier.height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                val tile = Modifier.width(COMPACT_TILE_WIDTH).fillMaxHeight()
+                                section.entries.forEach { LibraryTile(it, state, geometry, tile) }
+                            }
                         }
                     }
                 }
             }
         }
     } else {
-        Column(
-            modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
-        ) {
-            Column { header() }
-            WIDGET_LIBRARY.forEach { (category, entries) ->
-                CategoryLabel(category)
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    maxItemsInEachRow = 2,
-                ) {
-                    entries.forEach { LibraryTile(it, state, geometry, Modifier.weight(1f)) }
+        Column(modifier.verticalScroll(rememberScrollState()).padding(16.dp)) {
+            title()
+            Text(
+                stringResource(Res.string.editor_library_hint),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.secondaryText,
+            )
+            LibrarySearch(query, onChange = { query = it }, Modifier.fillMaxWidth().padding(top = 8.dp))
+            noMatch()
+            sections.forEach { section ->
+                SectionHeader(section, onToggle = { toggle(section.key) })
+                ExpandableBody(section.expanded) {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        // Two to a row, each row as tall as its taller tile, so the grid stays even.
+                        section.entries.chunked(2).forEach { pair ->
+                            Row(
+                                Modifier.height(IntrinsicSize.Min),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                pair.forEach { LibraryTile(it, state, geometry, Modifier.weight(1f).fillMaxHeight()) }
+                                if (pair.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
                 }
             }
         }
     }
 }
 
+/**
+ * The library's sections with only the entries matching [query]: every word of it found in the widget's name, its
+ * chart's or its section's. While searching, every section with a match is open and the others are left out;
+ * otherwise each is open unless its key is in [collapsed].
+ */
 @Composable
-private fun CategoryLabel(label: StringResource) {
-    Text(
-        stringResource(label),
-        style = MaterialTheme.typography.labelMedium,
-        color = LocalChartColors.current.secondaryText,
+private fun librarySections(
+    query: String,
+    collapsed: List<String>,
+): List<Section> {
+    val words = query.lowercase().split(' ').filter { it.isNotBlank() }
+    return WIDGET_LIBRARY.mapNotNull { (category, entries) ->
+        val label = stringResource(category)
+        val matching =
+            entries.filter { entry ->
+                val text =
+                    "$label ${stringResource(entry.datapoint.label)} ${stringResource(entry.chart.label)}".lowercase()
+                words.all { it in text }
+            }
+        when {
+            words.isEmpty() -> Section(category.key, label, entries, expanded = category.key !in collapsed)
+            matching.isEmpty() -> null
+            else -> Section(category.key, label, matching, expanded = true)
+        }
+    }
+}
+
+@Composable
+private fun SectionHeader(
+    section: Section,
+    onToggle: () -> Unit,
+) {
+    ExpandableHeader(section.expanded, onToggle) {
+        // No weight: in the sideways strip the header has no width to share out, and a weight would squash it.
+        Text(
+            section.label,
+            modifier = Modifier.padding(end = 4.dp),
+            style = MaterialTheme.typography.labelMedium,
+            color = LocalChartColors.current.secondaryText,
+        )
+    }
+}
+
+@Composable
+private fun LibrarySearch(
+    query: String,
+    onChange: (String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    OutlinedTextField(
+        value = query,
+        onValueChange = onChange,
+        modifier = modifier,
+        placeholder = { Text(stringResource(Res.string.editor_library_search)) },
+        leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null) },
+        trailingIcon =
+            if (query.isEmpty()) {
+                null
+            } else {
+                {
+                    IconButton(onClick = { onChange("") }) {
+                        Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.editor_library_clear))
+                    }
+                }
+            },
+        singleLine = true,
+        textStyle = MaterialTheme.typography.bodyMedium,
     )
 }
 
@@ -210,7 +332,10 @@ private fun LibraryTile(
     }
 }
 
-/** Tap adds the widget at the end; a drag carries a copy over the canvas and drops it where the pointer lifts. */
+/**
+ * Tap adds the widget in the first free spot; a drag carries a copy over the canvas and drops it where the pointer
+ * lifts.
+ */
 private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.libraryGestures(
     entry: LibraryEntry,
     state: BoardEditorState,
@@ -225,18 +350,19 @@ private suspend fun androidx.compose.ui.input.pointer.PointerInputScope.libraryG
                 val tile = coordinates.value ?: return@awaitEachGesture
                 val template = entry.template()
                 val metrics = geometry.metrics
+                val (span, height) = template.chart.defaultSize(state.orientation)
                 val size =
-                    metrics?.let { Size(it.width(template.span), it.height(template.effectiveHeight)) }
+                    metrics?.let { Size(it.width(span), it.height(height)) }
                         ?: Size(GHOST_FALLBACK.toPx(), GHOST_FALLBACK.toPx())
                 val start = tile.localToWindow(down.position)
                 val grab = Offset(minOf(size.width / 2, 64.dp.toPx()), 24.dp.toPx())
                 state.startDrag(template, isNew = true, pointer = start, grab = grab, size = size)
-                state.dragTo(start, geometry.cellAt(start), Widget.MAX_SPAN)
+                state.dragTo(start, geometry.cellFor(start, start - grab))
                 followPointer(down.id) { change ->
                     val window = tile.localToWindow(change.position)
-                    state.dragTo(window, geometry.cellAt(window), Widget.MAX_SPAN)
+                    state.dragTo(window, geometry.cellFor(window, window - grab))
                 }
-                state.endDrag()
+                state.endGesture()
             }
             PressOutcome.SCROLL -> Unit
         }

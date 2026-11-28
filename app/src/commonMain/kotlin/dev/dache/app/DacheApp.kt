@@ -33,6 +33,7 @@ import dev.dache.app.boards.BoardEditorPage
 import dev.dache.app.boards.BoardPage
 import dev.dache.app.boards.BoardsViewModel
 import dev.dache.app.boards.LocalBackgroundImages
+import dev.dache.app.boards.rememberBoardImport
 import dev.dache.app.dashboard.DashboardViewModel
 import dev.dache.app.navigation.BackRequests
 import dev.dache.app.navigation.BackStack
@@ -235,6 +236,8 @@ private fun DacheContent(
     val destination = stack.current
     val navigator = remember(stackState) { StateNavigator(stackState) }
     val open: (Destination) -> Unit = { stack = stack.push(it) }
+    // Here rather than on the page that asks for it, so the result always comes back to something on screen.
+    val pickBoardFile = rememberBoardImport(boardsViewModel) { open(Destination.Board(it.id)) }
 
     LaunchedEffect(accountsViewModel) {
         accountsViewModel.connected.collect { open(Destination.Account(it.id)) }
@@ -323,6 +326,8 @@ private fun DacheContent(
                         override fun newBoard() = boardsViewModel.create { open(Destination.BoardEditor(it.id)) }
 
                         override fun deleteBoard(board: Board) = boardsViewModel.delete(board.id)
+
+                        override fun importBoard() = pickBoardFile()
 
                         override fun openPlugins() = open(Destination.Plugins)
 
@@ -418,7 +423,7 @@ private fun DacheContent(
                 // A board's background fills the whole window, behind the sidebar and bars too.
                 BoardBackdrop(boards.orEmpty().shownBy(destination)?.background) {
                     NavigationFrame(
-                        // The editor takes the whole window: it needs the width for its three panes.
+                        // The editor takes the whole window: it needs the room for its panes.
                         fullScreen = destination is Destination.BoardEditor,
                         formFactor = formFactor,
                         stackState = stackState,

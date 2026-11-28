@@ -3,10 +3,11 @@ package dev.dache.core.boards
 import kotlinx.serialization.Serializable
 
 /**
- * A board the user put together: a grid of [widgets] in reading order, each [Widget.span] columns wide and
- * [Widget.effectiveHeight] rows tall, placed by [BoardGrid]. It belongs to one profile and shows that profile's
- * accounts. [icon] is shown beside its name; null shows the default. [background] is drawn behind the widgets;
- * null is the app's plain surface.
+ * A board the user put together: its [widgets], and where each sits on a [BoardGrid] in each [Orientation]. The
+ * widgets are the same either way up; only where they sit and how big they are can differ. A widget missing from
+ * [layouts] is given a spot by [layout]. It belongs to one profile and shows that profile's accounts. [icon] is
+ * shown beside its name; null shows the default. [background] is drawn behind the widgets; null is the app's
+ * plain surface.
  */
 @Serializable
 data class Board(
@@ -16,8 +17,27 @@ data class Board(
     val widgets: List<Widget> = emptyList(),
     val icon: BoardIcon? = null,
     val background: BoardBackground? = null,
+    val layouts: Map<Orientation, Map<String, Placement>> = emptyMap(),
 ) {
     fun widget(id: String): Widget? = widgets.firstOrNull { it.id == id }
+
+    /**
+     * Where every widget sits when the screen is [orientation]: each one's saved placement, made valid and moved
+     * down where it would overlap another. A widget without one goes in the first free spot at its chart's default
+     * size. A board never arranged in portrait starts from its landscape layout, each widget twice as wide.
+     */
+    fun layout(orientation: Orientation): Map<String, Placement> {
+        val landscape = layouts[Orientation.LANDSCAPE].orEmpty()
+        val saved = layouts[orientation].orEmpty()
+        if (orientation == Orientation.PORTRAIT && saved.isEmpty() && landscape.isNotEmpty()) {
+            return BoardGrid.portraitFrom(layout(Orientation.LANDSCAPE), widgets.map { it.id })
+        }
+        return BoardGrid.complete(
+            ids = widgets.map { it.id },
+            saved = saved,
+            defaultSize = { id -> widget(id)!!.chart.defaultSize(orientation) },
+        )
+    }
 
     /** [widget] in place of the one with its id, or added at the end. */
     fun withWidget(widget: Widget): Board {
@@ -33,22 +53,38 @@ data class Board(
         )
     }
 
-    fun withoutWidget(id: String): Board = copy(widgets = widgets.filterNot { it.id == id })
+    fun withoutWidget(id: String): Board =
+        copy(widgets = widgets.filterNot { it.id == id }, layouts = layouts.mapValues { (_, layout) -> layout - id })
 
-    /** These [widgets] in this order, each made valid; what the editor saves. */
-    fun withWidgets(widgets: List<Widget>): Board = copy(widgets = widgets.map { it.normalized() })
+    /** These [widgets], each made valid, placed by [layouts]; what the editor saves. */
+    fun withWidgets(
+        widgets: List<Widget>,
+        layouts: Map<Orientation, Map<String, Placement>> = this.layouts,
+    ): Board {
+        val ids = widgets.map { it.id }.toSet()
+        return copy(
+            widgets = widgets.map { it.normalized() },
+            layouts =
+                layouts.mapValues { (_, layout) ->
+                    layout.filterKeys { it in ids }.mapValues { (_, placement) -> placement.normalized() }
+                },
+        )
+    }
 
     companion object {
         const val MAX_NAME_LENGTH = 40
     }
 }
 
+/** Which way up the screen is: taller than wide, or not. A board keeps a layout for each. */
+enum class Orientation { PORTRAIT, LANDSCAPE }
+
 /**
  * One tile on a [Board]: [datapoint] over the last [days] days for the accounts in [scope], drawn as [chart].
  * A blank [title] shows the datapoint's own name. [aggregation] turns a series into one number for a stat; null
- * uses the datapoint's default. [height] is in grid rows; null uses the chart's default, so boards saved before
- * widgets had a height keep their look. Over a board's background, [opacity] lets it show through the card and
- * [frosted] blurs the part behind the card; the background itself stays sharp.
+ * uses the datapoint's default. Where it sits, and how big it is, is the board's [Board.layouts]. Over a board's
+ * background, [opacity] lets it show through the card and [frosted] blurs the part behind the card; the
+ * background itself stays sharp.
  */
 @Serializable
 data class Widget(
@@ -59,14 +95,10 @@ data class Widget(
     val scope: WidgetScope = WidgetScope(),
     val aggregation: Aggregation? = null,
     val days: Int = DEFAULT_DAYS,
-    val span: Int = 1,
-    val height: Int? = null,
     val opacity: Float = 1f,
     val frosted: Boolean = false,
 ) {
     val effectiveAggregation: Aggregation get() = aggregation ?: datapoint.defaultAggregation
-
-    val effectiveHeight: Int get() = height ?: chart.defaultHeight
 
     /** This widget with every choice made valid for its datapoint, so a stored widget can always be drawn. */
     fun normalized(): Widget =
@@ -75,14 +107,10 @@ data class Widget(
             title = title.trim().take(MAX_TITLE_LENGTH),
             aggregation = aggregation?.takeIf { datapoint.shape == DatapointShape.SERIES },
             days = days.takeIf { it in DAY_RANGES } ?: DEFAULT_DAYS,
-            span = span.coerceIn(1, MAX_SPAN),
-            height = height?.coerceIn(1, MAX_HEIGHT),
             opacity = opacity.coerceIn(MIN_OPACITY, 1f),
         )
 
     companion object {
-        const val MAX_SPAN = 4
-        const val MAX_HEIGHT = 6
         const val DEFAULT_DAYS = 14
         const val MAX_TITLE_LENGTH = 60
         val DAY_RANGES = listOf(7, 14, 30, 90)
@@ -97,24 +125,42 @@ data class WidgetScope(
     val accountId: String? = null,
 )
 
-/** Lists start tall enough to show a handful of items. */
-private const val LIST_HEIGHT = 3
-
-/** How a widget is drawn; [defaultHeight] is how many grid rows it takes until the user resizes it. */
+/**
+ * How a widget is drawn. A new one is [defaultSpan] of the grid's columns wide in landscape, twice that in
+ * portrait, and [defaultHeight] rows tall either way, until the user resizes it.
+ */
 enum class WidgetChart(
+    val defaultSpan: Int,
     val defaultHeight: Int,
 ) {
     /** One number, e.g. "42 deploys". */
-    STAT(1),
-    LINE(2),
-    BARS(2),
+    STAT(QUARTER, BoardGrid.MIN_HEIGHT),
+    LINE(HALF, CHART_HEIGHT),
+    BARS(HALF, CHART_HEIGHT),
 
-    /** The things counted, each with its status. */
-    LIST(LIST_HEIGHT),
+    /** The things counted, each with its status; tall enough to show a handful. */
+    LIST(HALF, LIST_HEIGHT),
 
     /** A row of day cells per monitor, days with downtime marked; only for [Datapoint.UPTIME]. */
-    STRIP(2),
+    STRIP(HALF, CHART_HEIGHT),
+    ;
+
+    /** How big a new widget drawn this way is when the screen is [orientation]: columns wide, rows tall. */
+    fun defaultSize(orientation: Orientation): Pair<Int, Int> =
+        when (orientation) {
+            Orientation.LANDSCAPE -> defaultSpan
+            Orientation.PORTRAIT -> (defaultSpan * 2).coerceAtMost(BoardGrid.COLUMNS)
+        } to defaultHeight
 }
+
+private const val QUARTER = BoardGrid.COLUMNS / 4
+private const val HALF = BoardGrid.COLUMNS / 2
+
+/** Rows a chart starts with: two of the old, taller rows, enough for its axis and a week of marks. */
+private const val CHART_HEIGHT = 4
+
+/** Rows a list starts with: enough to show a handful of items. */
+private const val LIST_HEIGHT = 6
 
 /** How a series becomes one number for a [WidgetChart.STAT]. */
 enum class Aggregation { SUM, AVERAGE, LATEST, MIN, MAX }

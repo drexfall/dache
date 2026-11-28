@@ -16,18 +16,20 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.dache.core.boards.BoardGrid
+import dev.dache.core.boards.Orientation
 import dev.dache.core.boards.Placement
 import dev.dache.core.boards.Widget
 import kotlin.math.floor
 import kotlin.math.roundToInt
 
-/** Height of one grid row; a widget [Widget.effectiveHeight] rows tall is that many of these plus the gaps. */
-val ROW_HEIGHT = 112.dp
+/** Height of one grid row; a widget [Placement.height] rows tall is that many of these plus the gaps between. */
+val ROW_HEIGHT = 48.dp
 
 /** Space between widgets, both ways. */
 val GRID_GAP = 16.dp
@@ -54,25 +56,32 @@ class GridMetrics(
             Size(width(placement.span), height(placement.height)),
         )
 
-    /** The cell under [offset]; columns are clamped to the grid, rows only from below. */
+    /** The cell whose top-left corner is nearest [offset]; columns are clamped to the grid, rows only from above. */
+    fun nearestCell(offset: Offset): Pair<Int, Int> =
+        (offset.x / (columnWidth + gap)).roundToInt().coerceIn(0, columns - 1) to
+            (offset.y / (rowHeight + gap)).roundToInt().coerceAtLeast(0)
+
+    /** The cell under [offset], clamped to the grid's columns and its top. */
     fun cellAt(offset: Offset): Pair<Int, Int> =
         floor(offset.x / (columnWidth + gap)).toInt().coerceIn(0, columns - 1) to
             floor(offset.y / (rowHeight + gap)).toInt().coerceAtLeast(0)
 
     /** The span whose width is closest to [width] pixels. */
-    fun spanFor(width: Float): Int = ((width + gap) / (columnWidth + gap)).roundToInt().coerceIn(1, columns)
+    fun spanFor(width: Float): Int =
+        ((width + gap) / (columnWidth + gap)).roundToInt().coerceIn(BoardGrid.MIN_SPAN, columns)
 
     /** The height in rows closest to [height] pixels. */
-    fun rowsFor(height: Float): Int = ((height + gap) / (rowHeight + gap)).roundToInt().coerceIn(1, Widget.MAX_HEIGHT)
+    fun rowsFor(height: Float): Int =
+        ((height + gap) / (rowHeight + gap)).roundToInt().coerceIn(BoardGrid.MIN_HEIGHT, BoardGrid.MAX_HEIGHT)
 
     companion object {
-        /** Metrics for a grid [width] wide with [columns] columns. */
+        /** Metrics for a board's grid [width] wide. */
         fun of(
             width: Dp,
-            columns: Int,
             density: Density,
         ): GridMetrics =
             with(density) {
+                val columns = BoardGrid.COLUMNS
                 val gap = GRID_GAP.toPx()
                 GridMetrics(columns, (width.toPx() - gap * (columns - 1)) / columns, ROW_HEIGHT.toPx(), gap)
             }
@@ -80,23 +89,28 @@ class GridMetrics(
 }
 
 /**
- * Draws [widgets] where [BoardGrid] places them on [metrics]' columns, at least [minRows] tall. Each [item] gets
- * a box of exactly its size, and slides to a new spot when the layout changes, e.g. while the editor reorders.
+ * Draws [widgets] where [layout] puts them on [metrics]' grid, in reading order, at least [minRows] tall. Each
+ * [item] gets a box of exactly its size, and slides to a new spot when the layout changes, e.g. while the editor
+ * moves widgets out of the way.
  */
 @Composable
 fun WidgetGrid(
     widgets: List<Widget>,
+    layout: Map<String, Placement>,
     metrics: GridMetrics,
     modifier: Modifier = Modifier,
     minRows: Int = 0,
-    placements: List<Placement> = remember(widgets, metrics.columns) { BoardGrid.place(widgets, metrics.columns) },
     item: @Composable (Widget, Placement) -> Unit,
 ) {
     val density = LocalDensity.current
-    val rows = maxOf(BoardGrid.rows(placements), minRows)
+    val rows = maxOf(BoardGrid.rows(layout.values), minRows)
+    val ordered =
+        remember(widgets, layout) {
+            val byId = widgets.associateBy { it.id }
+            BoardGrid.readingOrder(layout).mapNotNull { id -> byId[id]?.let { it to layout.getValue(id) } }
+        }
     Box(modifier.fillMaxWidth().height(with(density) { metrics.height(rows).coerceAtLeast(0f).toDp() })) {
-        widgets.forEachIndexed { index, widget ->
-            val placement = placements[index]
+        ordered.forEach { (widget, placement) ->
             key(widget.id) {
                 val target = IntOffset(metrics.x(placement.column).roundToInt(), metrics.y(placement.row).roundToInt())
                 val offset by animateIntOffsetAsState(target, label = "widget position")
@@ -111,4 +125,11 @@ fun WidgetGrid(
             }
         }
     }
+}
+
+/** Which way up the window is, so a board shows, and its editor changes, the layout for it. */
+@Composable
+fun currentOrientation(): Orientation {
+    val size = LocalWindowInfo.current.containerSize
+    return if (size.height > size.width) Orientation.PORTRAIT else Orientation.LANDSCAPE
 }
