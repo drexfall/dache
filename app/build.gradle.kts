@@ -6,6 +6,7 @@ plugins {
     alias(libs.plugins.android.kmp.library)
     alias(libs.plugins.compose.multiplatform)
     alias(libs.plugins.compose.compiler)
+    alias(libs.plugins.kotlin.serialization)
 }
 
 kotlin {
@@ -33,6 +34,13 @@ kotlin {
     }
 
     sourceSets {
+        // What desktop and Android share as JVMs: sockets, crypto, zip, ZXing.
+        val jvmCommonMain by creating {
+            dependsOn(commonMain.get())
+            dependencies { implementation(libs.zxing.core) }
+        }
+        jvmMain.get().dependsOn(jvmCommonMain)
+        androidMain.get().dependsOn(jvmCommonMain)
         commonMain.dependencies {
             api(projects.core)
             api(projects.pluginRegistry)
@@ -44,6 +52,7 @@ kotlin {
             implementation(libs.compose.components.resources)
             implementation(libs.lifecycle.viewmodel.compose)
             implementation(libs.lifecycle.runtime.compose)
+            implementation(libs.kotlinx.serialization.json)
         }
         commonTest.dependencies {
             implementation(kotlin("test"))
@@ -52,6 +61,10 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(libs.androidx.activity.compose)
+            // Scans QR codes in the app: CameraX shows the camera, ZXing reads the frames.
+            implementation(libs.androidx.camera.camera2)
+            implementation(libs.androidx.camera.lifecycle)
+            implementation(libs.androidx.camera.view)
         }
         jvmTest.dependencies {
             implementation(libs.ktor.client.mock)

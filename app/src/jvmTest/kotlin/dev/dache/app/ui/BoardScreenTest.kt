@@ -123,7 +123,7 @@ class BoardScreenTest {
                     opened += ref
                 }
 
-                override fun openManageAccounts() = Unit
+                override fun openEditProfile() = Unit
             }
     }
 

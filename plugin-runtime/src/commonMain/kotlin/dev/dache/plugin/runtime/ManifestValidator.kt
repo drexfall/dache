@@ -105,14 +105,16 @@ object ManifestValidator {
             }
             problems += PageRules.check(manifest)
             problems += ActionRules(manifest, placeholders).check()
+            problems += AlertRules.check(manifest)
             return problems
         }
 
         private fun checkHeader() {
-            if (manifest.manifestVersion != ManifestJson.CURRENT_VERSION) {
+            if (manifest.manifestVersion !in ManifestJson.MIN_VERSION..ManifestJson.CURRENT_VERSION) {
                 problem(
                     "manifestVersion",
-                    "unsupported version ${manifest.manifestVersion}; this build reads ${ManifestJson.CURRENT_VERSION}",
+                    "unsupported version ${manifest.manifestVersion}; this build reads " +
+                        "${ManifestJson.MIN_VERSION} to ${ManifestJson.CURRENT_VERSION}",
                 )
             }
             if (!idPattern.matches(manifest.id)) problem("id", "must match ${idPattern.pattern}")

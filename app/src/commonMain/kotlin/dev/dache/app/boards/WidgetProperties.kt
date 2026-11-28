@@ -76,7 +76,7 @@ fun WidgetProperties(
             if (widget == null) {
                 BoardSection(board, actions, columns)
             } else {
-                WidgetSection(widget, state, dashboard, columns)
+                WidgetSection(widget, state, dashboard, columns, overBackground = board.background != null)
             }
         }
     }
@@ -113,6 +113,13 @@ private fun BoardSection(
         listOf(
             { BoardName(board, actions) },
             { BoardIconPicker(board.icon, onSelect = actions::setIcon) },
+            {
+                BackgroundPicker(
+                    board.background,
+                    onChange = actions::setBackground,
+                    onUpload = actions::uploadBackground,
+                )
+            },
         ),
     )
 }
@@ -150,6 +157,7 @@ private fun WidgetSection(
     state: BoardEditorState,
     dashboard: DashboardState,
     columns: Int,
+    overBackground: Boolean,
 ) {
     val title = widget.displayTitle()
     val change = { next: Widget -> state.update(next) }
@@ -176,6 +184,8 @@ private fun WidgetSection(
             { WhatItShows(widget, change) },
             { AccountsField(widget, dashboard, change) },
             placement?.let { { LayoutFields(widget.id, title, it, state) } },
+            // Only over a background is there anything to show through or frost.
+            if (overBackground) ({ GlassFields(widget, change) }) else null,
         ),
     )
 }
@@ -239,6 +249,7 @@ private fun AccountsField(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun <T> Chips(
     options: List<T>,

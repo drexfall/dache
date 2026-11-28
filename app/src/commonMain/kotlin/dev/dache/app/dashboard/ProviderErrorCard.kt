@@ -71,7 +71,7 @@ fun ProviderErrorCard(
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         DacheButton(onClick = onRetry) { Text(stringResource(Res.string.action_retry)) }
                         if (error is ProviderError.Unauthorized || error is ProviderError.MissingScope) {
-                            DacheOutlinedButton(onClick = navigator::openManageAccounts) {
+                            DacheOutlinedButton(onClick = navigator::openEditProfile) {
                                 Text(stringResource(Res.string.action_fix_token))
                             }
                         } else {

@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import dev.dache.app.navigation.iconPainter
 import dev.dache.app.resources.Res
+import dev.dache.app.resources.board_icon_dialog
 import dev.dache.app.resources.board_icon_label
 import dev.dache.app.resources.board_icon_not_image
 import dev.dache.app.resources.board_icon_symbol_bell
@@ -144,7 +145,7 @@ fun BoardIconPicker(
     var upload by remember { mutableStateOf(selected?.takeIf { it.uploaded != null }) }
     var error by remember { mutableStateOf<StringResource?>(null) }
     val pick =
-        rememberImageFilePicker(MAX_ICON_FILE_BYTES) { bytes ->
+        rememberImageFilePicker(MAX_ICON_FILE_BYTES, stringResource(Res.string.board_icon_dialog)) { bytes ->
             val icon = bytes?.let(::iconFromUpload)?.let(BoardIcon::ofImage)
             error =
                 when {

@@ -24,13 +24,17 @@ import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.breadcrumb_current
 import dev.dache.app.resources.breadcrumb_settings
+import dev.dache.app.resources.nav_alerts
 import dev.dache.app.resources.nav_boards_header
-import dev.dache.app.resources.nav_manage_accounts
 import dev.dache.app.resources.nav_plugins
+import dev.dache.app.resources.preferences_title
+import dev.dache.app.resources.profile_edit
+import dev.dache.app.resources.share_title
 import dev.dache.app.service.pageTitle
 import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.core.dashboard.DashboardState
 import dev.dache.core.model.ProviderId
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.stringResource
 
 /**
@@ -102,8 +106,9 @@ private fun crumbLabel(
     state: DashboardState,
 ): String =
     when (destination) {
-        Destination.ManageAccounts -> stringResource(Res.string.nav_manage_accounts)
-        Destination.Plugins -> stringResource(Res.string.nav_plugins)
+        Destination.EditProfile, Destination.Preferences, Destination.ShareProfile, Destination.Alerts ->
+            stringResource(PAGE_TITLES.getValue(destination))
+        Destination.Plugins, is Destination.PluginSettings -> pluginCrumb(destination, state)
         is Destination.Account ->
             state.accounts
                 .firstOrNull { it.id == destination.accountId }
@@ -132,3 +137,26 @@ private fun crumbProvider(
         is Destination.Resource -> destination.ref.providerId to destination.ref.accountId
         else -> null
     }
+
+/** The plugins page, or the name of the plugin whose settings are open. */
+@Composable
+private fun pluginCrumb(
+    destination: Destination,
+    state: DashboardState,
+): String =
+    if (destination is Destination.PluginSettings) {
+        state.pages.keys
+            .firstOrNull { it.id == destination.pluginId }
+            ?.displayName ?: destination.pluginId
+    } else {
+        stringResource(Res.string.nav_plugins)
+    }
+
+/** Pages whose crumb is just their title. */
+private val PAGE_TITLES =
+    mapOf<Destination, StringResource>(
+        Destination.EditProfile to Res.string.profile_edit,
+        Destination.Preferences to Res.string.preferences_title,
+        Destination.ShareProfile to Res.string.share_title,
+        Destination.Alerts to Res.string.nav_alerts,
+    )

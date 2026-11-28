@@ -18,10 +18,25 @@ sealed interface Destination {
         val accountId: String,
     ) : Destination
 
-    data object ManageAccounts : Destination
+    /** The active profile: its name, accounts, boards, alerts and a way to its plugins. */
+    data object EditProfile : Destination
 
-    /** Plugins in use, the registry and sideloading. */
+    /** What applies on this device whatever the profile: links, app lock, recent changes. */
+    data object Preferences : Destination
+
+    /** Sharing the active profile's setup, and importing one as a new profile. */
+    data object ShareProfile : Destination
+
+    /** Which of the active profile's alerts notify, provider by provider. */
+    data object Alerts : Destination
+
+    /** The active profile's plugins, the registry and sideloading. */
     data object Plugins : Destination
+
+    /** Whether plugin [pluginId] is on for the active profile, and which of its services it shows. */
+    data class PluginSettings(
+        val pluginId: String,
+    ) : Destination
 
     /** One of an account's pages beside its dashboard, such as DNS, named by the provider's page id. */
     data class Service(
@@ -92,6 +107,14 @@ fun BackStack.keepingBoards(boards: List<Board>?): BackStack {
 fun BackStack.keepingBoardIds(boardIds: Collection<String>): BackStack =
     filter { it.boardId == null || it.boardId in boardIds }.ifEmpty { listOf(Destination.Home) }
 
+/** The one of these boards [destination] shows: its own, or the first for home. Not the editor's. */
+fun List<Board>.shownBy(destination: Destination): Board? =
+    when (destination) {
+        is Destination.Board -> firstOrNull { it.id == destination.boardId }
+        Destination.Home -> firstOrNull()
+        else -> null
+    }
+
 /** The board this page shows or edits, if any. */
 val Destination.boardId: String?
     get() =
@@ -131,8 +154,12 @@ val Destination.accountId: String?
             is Destination.AccountSettings -> accountId
             is Destination.Resource -> ref.accountId
             Destination.Home,
-            Destination.ManageAccounts,
+            Destination.EditProfile,
+            Destination.Preferences,
+            Destination.ShareProfile,
+            Destination.Alerts,
             Destination.Plugins,
+            is Destination.PluginSettings,
             is Destination.Board,
             is Destination.BoardEditor,
             -> null
@@ -148,8 +175,12 @@ val BackStackSaver: Saver<BackStack, List<String>> =
 private fun Destination.tokens(): List<String> =
     when (this) {
         Destination.Home -> listOf("home")
-        Destination.ManageAccounts -> listOf("accounts")
+        Destination.EditProfile -> listOf("profile")
+        Destination.Preferences -> listOf("preferences")
+        Destination.ShareProfile -> listOf("share")
+        Destination.Alerts -> listOf("alerts")
         Destination.Plugins -> listOf("plugins")
+        is Destination.PluginSettings -> listOf("plugin", pluginId)
         is Destination.Account -> listOf("account", accountId)
         is Destination.Service -> listOf("service", accountId, pageId)
         is Destination.AccountSettings -> listOf("settings", accountId)
@@ -162,25 +193,44 @@ private fun decode(tokens: List<String>): BackStack {
     val rest = ArrayDeque(tokens)
     val stack = mutableListOf<Destination>()
     while (rest.isNotEmpty()) {
-        stack +=
-            when (rest.removeFirst()) {
-                // "overview" is the page boards replaced; a stack saved before then opens home in its place.
-                "home", "overview" -> Destination.Home
-                "accounts" -> Destination.ManageAccounts
-                "plugins" -> Destination.Plugins
-                "account" -> Destination.Account(rest.removeFirst())
-                "service" -> Destination.Service(rest.removeFirst(), rest.removeFirst())
-                "settings" -> Destination.AccountSettings(rest.removeFirst())
-                "board" -> Destination.Board(rest.removeFirst())
-                "board-editor" -> Destination.BoardEditor(rest.removeFirst(), rest.removeFirst().ifEmpty { null })
-                "resource" -> {
-                    val provider = ProviderId(rest.removeFirst())
-                    val accountId = rest.removeFirst()
-                    val kind = ResourceKind.valueOf(rest.removeFirst())
-                    Destination.Resource(ResourceRef(provider, accountId, rest.removeFirst(), kind))
-                }
-                else -> error("unknown page")
-            }
+        val token = rest.removeFirst()
+        stack += PAGES[token] ?: decodeWithArguments(token, rest)
     }
     return stack.ifEmpty { listOf(Destination.Home) }
 }
+
+/** Pages that are one token. */
+private val PAGES =
+    mapOf(
+        "home" to Destination.Home,
+        // "overview" is the page boards replaced; a stack saved before then opens home in its place.
+        "overview" to Destination.Home,
+        "profile" to Destination.EditProfile,
+        // "accounts" was the account management page that Edit profile replaced.
+        "accounts" to Destination.EditProfile,
+        "preferences" to Destination.Preferences,
+        "share" to Destination.ShareProfile,
+        "alerts" to Destination.Alerts,
+        "plugins" to Destination.Plugins,
+    )
+
+/** A page whose [token] is followed by its arguments, taken from [rest]. */
+private fun decodeWithArguments(
+    token: String,
+    rest: ArrayDeque<String>,
+): Destination =
+    when (token) {
+        "plugin" -> Destination.PluginSettings(rest.removeFirst())
+        "account" -> Destination.Account(rest.removeFirst())
+        "service" -> Destination.Service(rest.removeFirst(), rest.removeFirst())
+        "settings" -> Destination.AccountSettings(rest.removeFirst())
+        "board" -> Destination.Board(rest.removeFirst())
+        "board-editor" -> Destination.BoardEditor(rest.removeFirst(), rest.removeFirst().ifEmpty { null })
+        "resource" -> {
+            val provider = ProviderId(rest.removeFirst())
+            val accountId = rest.removeFirst()
+            val kind = ResourceKind.valueOf(rest.removeFirst())
+            Destination.Resource(ResourceRef(provider, accountId, rest.removeFirst(), kind))
+        }
+        else -> error("unknown page")
+    }

@@ -1,6 +1,6 @@
 package dev.dache.app.desktop
 
-import dev.dache.core.alerts.AlertSettings
+import dev.dache.core.alerts.AlertSchedule
 import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -21,7 +21,7 @@ class SystemdTimerTest {
 
     @Test
     fun turningChecksOnWritesAndEnablesTheTimer() {
-        assertNull(timer.apply(AlertSettings(enabled = true, intervalMinutes = 30)))
+        assertNull(timer.apply(AlertSchedule(enabled = true, intervalMinutes = 30)))
 
         val service = dir.resolve("dache-check.service").readText()
         assertTrue("ExecStart=\"/opt/Dache 1.0/dache.AppImage\" --check" in service, service)
@@ -31,10 +31,10 @@ class SystemdTimerTest {
 
     @Test
     fun turningChecksOffRemovesTheUnits() {
-        timer.apply(AlertSettings(enabled = true))
+        timer.apply(AlertSchedule(enabled = true))
         commands.clear()
 
-        assertNull(timer.apply(AlertSettings(enabled = false)))
+        assertNull(timer.apply(AlertSchedule(enabled = false)))
 
         assertFalse(dir.resolve("dache-check.timer").exists())
         assertFalse(dir.resolve("dache-check.service").exists())
@@ -43,7 +43,7 @@ class SystemdTimerTest {
 
     @Test
     fun offWithNothingInstalledTouchesNothing() {
-        assertNull(timer.apply(AlertSettings(enabled = false)))
+        assertNull(timer.apply(AlertSchedule(enabled = false)))
         assertTrue(commands.isEmpty())
     }
 
@@ -51,7 +51,7 @@ class SystemdTimerTest {
     fun aSystemctlFailureIsReported() {
         failWith = "Failed to connect to bus"
 
-        assertEquals("Failed to connect to bus", timer.apply(AlertSettings(enabled = true)))
+        assertEquals("Failed to connect to bus", timer.apply(AlertSchedule(enabled = true)))
     }
 
     @Test

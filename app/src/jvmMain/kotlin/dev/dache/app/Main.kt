@@ -25,6 +25,7 @@ import dev.dache.app.resources.Res
 import dev.dache.app.resources.alerts_timer_failed
 import dev.dache.app.resources.app_name
 import dev.dache.core.account.DataStoreAccountStore
+import dev.dache.core.boards.FileBackgroundStore
 import dev.dache.core.boards.FileBoardStore
 import dev.dache.core.dashboard.FileHistoryStore
 import dev.dache.core.dashboard.FileSnapshotStore
@@ -36,7 +37,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -65,9 +65,7 @@ fun main(args: Array<String>) {
     val timerProblem = MutableStateFlow<String?>(null)
     // Keep the system's schedule in step with the setting, and its launcher pointing at this copy of dache.
     container.scope.launch(Dispatchers.IO) {
-        container.alertStore.alertSettings
-            .distinctUntilChanged()
-            .collect { timerProblem.value = platform.scheduler.apply(it) }
+        container.alertSchedule.collect { timerProblem.value = platform.scheduler.apply(it) }
     }
     val backgroundChecks =
         BackgroundChecksPlatform(platform.notifier) {
@@ -121,6 +119,7 @@ private fun stores(
         history = FileHistoryStore(FileSystem.SYSTEM, File(dataDir, "history").toOkioPath()),
         icons = FileIconStore(FileSystem.SYSTEM, File(dataDir, "icons").toOkioPath()),
         boards = FileBoardStore(FileSystem.SYSTEM, File(dataDir, "boards").toOkioPath()),
+        backgrounds = FileBackgroundStore(FileSystem.SYSTEM, File(dataDir, "backgrounds").toOkioPath()),
     )
 }
 
@@ -133,12 +132,8 @@ private fun runCheck(
     notifier: DesktopNotifier,
 ): Int =
     runBlocking {
-        if (!container.alertStore.alertSettings
-                .first()
-                .enabled
-        ) {
-            return@runBlocking 0
-        }
+        // Checks are scheduled while any profile has them on; each profile's own setting is checked in the run.
+        if (!container.alertSchedule.first().enabled) return@runBlocking 0
         val alerts = container.backgroundCheck.run()
         val hideDetails =
             container.settingsStore.appLock

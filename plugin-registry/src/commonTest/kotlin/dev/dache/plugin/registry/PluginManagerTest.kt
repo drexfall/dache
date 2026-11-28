@@ -5,6 +5,7 @@ import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderSnapshot
 import dev.dache.core.provider.DevOpsProvider
 import dev.dache.core.provider.ProviderCatalog
+import dev.dache.core.provider.ProviderChoices
 import dev.dache.plugin.api.PluginManifest
 import dev.dache.plugin.runtime.http.createPluginHttpClient
 import dev.dache.plugin.runtime.providerId
@@ -25,6 +26,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 
 class PluginManagerTest {
@@ -60,6 +62,8 @@ class PluginManagerTest {
             },
         )
 
+    private val activeProfile = MutableStateFlow("work")
+
     private fun TestScope.manager(): PluginManager =
         PluginManager(
             store = store,
@@ -67,6 +71,7 @@ class PluginManagerTest {
             registry = RegistryClient(client, "$base/index.json", listOf(RegistryFixtures.PUBLIC_KEY)),
             bundled = BundledPlugins.manifests,
             providerFor = ::FakeProvider,
+            activeProfileId = activeProfile,
         ).also {
             it.start(backgroundScope)
             runCurrent()
@@ -185,6 +190,140 @@ class PluginManagerTest {
             val example = assertNotNull(manager.plugins.value.firstOrNull { it.id == "example" })
             assertFalse(example.verified)
             assertNotNull(catalog[example.manifest.providerId()])
+        }
+
+    @Test
+    fun eachProfileKeepsItsOwnPlugins() =
+        runTest {
+            val manager = manager()
+            manager.setAllowSideload(true)
+            manager.install(manager.prepareSideload(RegistryFixtures.EXAMPLE_0_1_0).getOrThrow())
+            runCurrent()
+            val example = manager.plugins.value.single { it.id == "example" }
+
+            activeProfile.value = "home"
+            runCurrent()
+            assertTrue(manager.plugins.value.none { it.id == "example" })
+            assertNull(catalog[example.manifest.providerId()], "the other profile's providers leave the catalog")
+            assertFalse(manager.allowSideload.first(), "the opt-in is per profile too")
+
+            activeProfile.value = "work"
+            runCurrent()
+            assertNotNull(manager.plugins.value.firstOrNull { it.id == "example" })
+        }
+
+    @Test
+    fun pluginsInstalledBeforeProfilesHadTheirOwnStayInEveryProfile() =
+        runTest {
+            val manager = manager()
+            activeProfile.value = "home"
+            manager.setAllowSideload(true)
+            manager.install(manager.prepareSideload(RegistryFixtures.EXAMPLE_0_1_0).getOrThrow())
+            runCurrent()
+            // Moved back to where an install was kept before plugins were per profile.
+            store.update { PluginState(installed = it.of("home").installed, allowSideload = true) }
+            runCurrent()
+
+            activeProfile.value = "work"
+            runCurrent()
+            assertNotNull(manager.plugins.value.firstOrNull { it.id == "example" })
+            assertTrue(manager.allowSideload.first())
+        }
+
+    @Test
+    fun anotherProfilesProvidersAreItsOwnAndLeaveTheCatalogAlone() =
+        runTest {
+            val manager = manager()
+            manager.setAllowSideload(true)
+            manager.install(manager.prepareSideload(RegistryFixtures.EXAMPLE_0_1_0).getOrThrow())
+            manager.choices.setOn("netlify", false)
+            runCurrent()
+            val example =
+                manager.plugins.value
+                    .single { it.id == "example" }
+                    .manifest
+                    .providerId()
+            val netlify =
+                manager.plugins.value
+                    .single { it.id == "netlify" }
+                    .manifest
+                    .providerId()
+            val shown = catalog.providers.value
+
+            // Work is active; home never installed the example plugin nor turned anything off.
+            val home = manager.providersFor("home")
+
+            assertNull(home[example], "home doesn't have work's plugin")
+            assertEquals(emptySet(), home.choices.off)
+            assertNotNull(home[netlify])
+            assertEquals(shown, catalog.providers.value, "the catalog still holds the active profile's")
+            val work = manager.providersFor("work")
+            assertNotNull(work[example])
+            assertEquals(setOf(netlify), work.choices.off)
+        }
+
+    @Test
+    fun turnedOffPluginsAndHiddenPagesReachTheCatalogForTheirProfileOnly() =
+        runTest {
+            val manager = manager()
+            val netlify =
+                manager.plugins.value
+                    .single { it.id == "netlify" }
+                    .manifest
+                    .providerId()
+
+            manager.choices.setOn("netlify", false)
+            manager.choices.setPageShown("netlify", "dns", false)
+            runCurrent()
+            assertEquals(setOf(netlify), catalog.choices.value.off)
+            assertEquals(setOf("dns"), catalog.choices.value.hiddenPages(netlify))
+            assertNotNull(catalog[netlify], "a plugin turned off stays installed")
+
+            activeProfile.value = "home"
+            runCurrent()
+            assertEquals(ProviderChoices(), catalog.choices.value)
+
+            activeProfile.value = "work"
+            manager.choices.setOn("netlify", true)
+            manager.choices.setPageShown("netlify", "dns", true)
+            runCurrent()
+            assertEquals(ProviderChoices(), catalog.choices.value)
+        }
+
+    @Test
+    fun awaitingAppliedChoicesMeansTheCatalogHasThem() =
+        runTest {
+            val manager = manager()
+            val netlify =
+                manager.plugins.value
+                    .single { it.id == "netlify" }
+                    .manifest
+                    .providerId()
+
+            // No runCurrent: a refresh started straight after the change would see the old choices.
+            manager.choices.setOn("netlify", false)
+            manager.awaitApplied()
+
+            assertEquals(setOf(netlify), catalog.choices.value.off)
+        }
+
+    @Test
+    fun aDeletedProfilesPluginsAreForgotten() =
+        runTest {
+            val manager = manager()
+            manager.choices.setOn("netlify", false)
+            activeProfile.value = "home"
+            runCurrent()
+            manager.choices.setOn("github", false)
+
+            manager.keepProfiles(setOf("home"))
+
+            assertEquals(
+                setOf("home"),
+                store.state
+                    .first()
+                    .profiles.keys,
+            )
         }
 
     @Test

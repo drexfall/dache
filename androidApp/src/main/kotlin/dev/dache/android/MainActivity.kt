@@ -7,12 +7,14 @@ import android.os.Build
 import android.os.Bundle
 import android.provider.Settings
 import android.view.WindowManager
+import android.widget.Toast
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import dev.dache.android.alerts.NotificationCategories
 import dev.dache.app.DacheApp
 import dev.dache.app.alerts.BackgroundChecksPlatform
 import dev.dache.app.alerts.NotificationAccess
@@ -66,8 +68,42 @@ class MainActivity : FragmentActivity() {
         }
         val authenticator = BiometricLockAuthenticator(this)
         val integrity = AndroidIntegrityChecker(applicationContext)
-        val backgroundChecks = BackgroundChecksPlatform(notificationAccess)
+        val backgroundChecks = BackgroundChecksPlatform(notificationAccess, channels = NotificationCategories(this))
         setContent { DacheApp(container, authenticator, integrity, backgroundChecks) }
+        // Only a fresh start: after rotation the intent is the same one, already handled.
+        if (savedInstanceState == null) handleLink(intent)
+    }
+
+    // Every answer from another app's screen comes through here, a pick or a cancel, whichever API asked for it,
+    // just after the app comes back: it tells the app lock the trip was an errand.
+    @Deprecated("Overridden only to see results arrive; the activity result API still handles them.")
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?,
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+        container.appLock.onErrandAnswered()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleLink(intent)
+    }
+
+    /** A nearby link opened or shared to dache waits for the sharing page, which asks before receiving it. */
+    private fun handleLink(intent: Intent) {
+        val text =
+            when (intent.action) {
+                Intent.ACTION_VIEW -> intent.dataString
+                Intent.ACTION_SEND -> intent.getStringExtra(Intent.EXTRA_TEXT)
+                else -> null
+            } ?: return
+        if (!container.incomingLinks.offer(text)) {
+            Toast.makeText(this, R.string.link_not_nearby, Toast.LENGTH_SHORT).show()
+        }
     }
 
     /**

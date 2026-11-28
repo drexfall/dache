@@ -6,6 +6,8 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.stringPreferencesKey
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -24,8 +26,22 @@ data class InstalledPlugin(
 )
 
 /**
+ * One profile's plugins: those installed over the bundled ones, its opt-in for plugins from files, the plugins it
+ * turned [off] by id, and each plugin's [hiddenPages] by plugin id.
+ */
+@Serializable
+data class ProfilePlugins(
+    val installed: List<InstalledPlugin> = emptyList(),
+    val allowSideload: Boolean = false,
+    val off: Set<String> = emptySet(),
+    val hiddenPages: Map<String, Set<String>> = emptyMap(),
+)
+
+/**
  * Everything the plugin manager persists. [lastSerial] is the newest registry index accepted, so an older one
- * can't be replayed; [allowSideload] is the opt-in for plugins from outside the registry.
+ * can't be replayed; it and the last check are shared, since there is one registry. [profiles] holds each
+ * profile's plugins. [installed] and [allowSideload] are from before plugins were per profile, and are where a
+ * profile without its own entry starts.
  */
 @Serializable
 data class PluginState(
@@ -33,7 +49,15 @@ data class PluginState(
     val lastSerial: Long = 0,
     val lastCheckedMillis: Long = 0,
     val allowSideload: Boolean = false,
-)
+    val profiles: Map<String, ProfilePlugins> = emptyMap(),
+) {
+    fun of(profileId: String): ProfilePlugins = profiles[profileId] ?: ProfilePlugins(installed, allowSideload)
+
+    fun updating(
+        profileId: String,
+        transform: (ProfilePlugins) -> ProfilePlugins,
+    ): PluginState = copy(profiles = profiles + (profileId to transform(of(profileId))))
+}
 
 interface PluginStore {
     val state: Flow<PluginState>
@@ -63,5 +87,49 @@ class DataStorePluginStore(
         /** [path] must end in `.preferences_pb`. */
         fun create(path: String): DataStorePluginStore =
             DataStorePluginStore(PreferenceDataStoreFactory.createWithPath(produceFile = { path.toPath() }))
+    }
+}
+
+/**
+ * Edits the active profile's choices in [store]: which plugins are on, and which of a plugin's pages are shown and
+ * fetched. [profileId] names the active profile.
+ */
+class PluginChoices internal constructor(
+    private val store: PluginStore,
+    private val profileId: Flow<String>,
+) {
+    private val current = combine(store.state, profileId) { state, id -> state.of(id) }
+
+    /** Ids of the plugins the active profile turned off. */
+    val off: Flow<Set<String>> = current.map { it.off }
+
+    /** Each plugin's hidden page ids, by plugin id. */
+    val hiddenPages: Flow<Map<String, Set<String>>> = current.map { it.hiddenPages }
+
+    suspend fun setOn(
+        pluginId: String,
+        on: Boolean,
+    ) = update { it.copy(off = if (on) it.off - pluginId else it.off + pluginId) }
+
+    suspend fun setPageShown(
+        pluginId: String,
+        pageId: String,
+        shown: Boolean,
+    ) = update { plugins ->
+        val hidden = plugins.hiddenPages[pluginId].orEmpty().let { if (shown) it - pageId else it + pageId }
+        plugins.copy(
+            hiddenPages =
+                if (hidden.isEmpty()) {
+                    plugins.hiddenPages - pluginId
+                } else {
+                    plugins.hiddenPages +
+                        (pluginId to hidden)
+                },
+        )
+    }
+
+    private suspend fun update(transform: (ProfilePlugins) -> ProfilePlugins) {
+        val id = profileId.first()
+        store.update { it.updating(id, transform) }
     }
 }

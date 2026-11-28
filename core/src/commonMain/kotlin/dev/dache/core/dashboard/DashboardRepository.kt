@@ -11,6 +11,7 @@ import dev.dache.core.model.Resource
 import dev.dache.core.model.ResourceLink
 import dev.dache.core.model.ResourceRef
 import dev.dache.core.model.ServicePage
+import dev.dache.core.provider.ProfileProviders
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.async
@@ -97,6 +98,7 @@ data class DashboardState(
  * immediately. Starts from whatever [store] kept from the last refresh, so there is something to show before any
  * request.
  */
+@Suppress("TooManyFunctions")
 class DashboardRepository(
     private val accountRepository: AccountRepository,
     private val scope: CoroutineScope,
@@ -141,7 +143,12 @@ class DashboardRepository(
     }
 
     val state: StateFlow<DashboardState> =
-        combine(fetched, accountRepository.activeAccounts, catalog.providers, refreshedAt) { state, accounts, _, at ->
+        combine(
+            fetched,
+            accountRepository.activeAccounts,
+            combine(catalog.providers, catalog.choices) { _, _ -> },
+            refreshedAt,
+        ) { state, accounts, _, at ->
             view(state, accounts, at)
         }.stateIn(scope, SharingStarted.Eagerly, DashboardState())
 
@@ -153,7 +160,11 @@ class DashboardRepository(
     ): DashboardState {
         val ids = accounts.map { it.id }.toSet()
         val results = state.results.filter { it.account.id in ids }.map(::resolveProvider)
-        val pages = catalog.providers.value.mapValues { (_, provider) -> provider.pages }
+        val choices = catalog.choices.value
+        val pages =
+            catalog.providers.value.mapValues { (id, provider) ->
+                provider.pages.filter { it.id !in choices.hiddenPages(id) }
+            }
         val inUse = accounts.map { it.providerId }.toSet()
         val statuses =
             state.statuses.values
@@ -175,14 +186,53 @@ class DashboardRepository(
 
     /** Refreshes the active profile's accounts. Waits for a refresh under way, and skips if that one covered them. */
     suspend fun refresh() {
+        // Read once the lock is held, not when asked: after fast profile switching, the profile the user landed on
+        // is what counts.
+        refresh(source = null) { accountRepository.activeAccounts.first() }
+    }
+
+    /**
+     * Refreshes [profileId]'s accounts, shown or not, with [providers], that profile's own, and returns their
+     * results. For background checks, which cover every profile that has them on. The active profile refreshes as
+     * [refresh] does, so what's on screen updates too.
+     */
+    suspend fun refreshProfile(
+        profileId: String,
+        providers: ProfileProviders,
+    ): List<AccountResult> {
+        val active =
+            accountRepository.profiles
+                .first()
+                .active.id == profileId
+
+        suspend fun accounts() =
+            if (active) {
+                accountRepository.activeAccounts.first()
+            } else {
+                accountRepository.accounts
+                    .first()
+                    .filter { it.profileId == profileId && it.providerId !in providers.choices.off }
+            }
+        if (active) refresh() else refresh(providers) { accounts() }
+        val ids = accounts().map { it.id }.toSet()
+        return fetched.value.results
+            .filter { it.account.id in ids }
+            .map(::resolveProvider)
+    }
+
+    /** Refreshes the accounts [select] picks with [source]'s providers, or the catalog's when null. */
+    private suspend fun refresh(
+        source: ProfileProviders?,
+        select: suspend () -> List<ConnectedAccount>,
+    ) {
         catalog.awaitReady()
         val asked = generation
         refreshLock.withLock {
-            // Read now, not when asked: after fast profile switching, the profile the user landed on is what counts.
-            val accounts = accountRepository.activeAccounts.first()
+            val accounts = select()
             // Overlapping refreshes (pull-to-refresh plus a widget update) would just repeat the same calls.
             if (generation > asked && accounts.all { (refreshedIn[it.id] ?: -1L) > asked }) return
-            fetched.update { it.copy(isRefreshing = true) }
+            // Another profile's refresh, for a background check, isn't what's on screen refreshing.
+            if (source == null) fetched.update { it.copy(isRefreshing = true) }
             val everyone =
                 accountRepository.accounts
                     .first()
@@ -192,8 +242,8 @@ class DashboardRepository(
             val now = clock.now()
             val (results, statuses) =
                 coroutineScope {
-                    val results = accounts.map { account -> async { fetch(account, now, previous) } }
-                    val statuses = accounts.map { it.providerId }.distinct().map { async { status(it) } }
+                    val results = accounts.map { account -> async { fetch(account, now, previous, source) } }
+                    val statuses = accounts.map { it.providerId }.distinct().map { async { status(it, source) } }
                     results.awaitAll() to statuses.awaitAll().filterNotNull().toMap()
                 }
             val refreshed = accounts.map { it.id }.toSet()
@@ -227,8 +277,11 @@ class DashboardRepository(
 
     /** The provider's public status, or null when it has none or it couldn't be read this time. */
     @Suppress("TooGenericExceptionCaught", "SwallowedException")
-    private suspend fun status(id: ProviderId): Pair<ProviderId, ProviderStatus>? {
-        val provider = catalog[id]?.takeIf { it.hasStatus } ?: return null
+    private suspend fun status(
+        id: ProviderId,
+        source: ProfileProviders?,
+    ): Pair<ProviderId, ProviderStatus>? {
+        val provider = (if (source != null) source[id] else catalog[id])?.takeIf { it.hasStatus } ?: return null
         return try {
             provider.fetchStatus().getOrNull()?.let { id to it }
         } catch (e: CancellationException) {
@@ -244,14 +297,19 @@ class DashboardRepository(
         account: ConnectedAccount,
         now: Instant,
         previous: DashboardState,
+        source: ProfileProviders?,
     ): AccountResult {
         val last = previous.results.firstOrNull { it.account.id == account.id }
 
         fun failed(error: ProviderError) = AccountResult(account, last?.snapshot, error, last?.fetchedAt)
-        val provider = catalog[account.providerId] ?: return failed(ProviderError.NotFound())
+        // Another profile's plugins, not the active one's: they may be other versions, or not installed here.
+        val provider =
+            (if (source != null) source[account.providerId] else catalog[account.providerId])
+                ?: return failed(ProviderError.NotFound())
+        val choices = source?.choices ?: catalog.choices.value
         val result =
             try {
-                provider.fetchSnapshot(account)
+                provider.fetchSnapshot(account, choices.hiddenPages(account.providerId))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

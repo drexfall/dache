@@ -1,6 +1,6 @@
 package dev.dache.app.desktop
 
-import dev.dache.core.alerts.AlertSettings
+import dev.dache.core.alerts.AlertSchedule
 import java.nio.file.Files
 import javax.xml.parsers.DocumentBuilderFactory
 import kotlin.test.Test
@@ -32,7 +32,7 @@ class WindowsTaskSchedulerTest {
 
     @Test
     fun turningChecksOnRegistersATaskFromXml() {
-        assertNull(scheduler.apply(AlertSettings(enabled = true, intervalMinutes = 30)))
+        assertNull(scheduler.apply(AlertSchedule(enabled = true, intervalMinutes = 30)))
 
         val create = commands.single()
         assertEquals(listOf("schtasks", "/Create", "/TN", "Dache\\Background check", "/XML"), create.take(5))
@@ -65,11 +65,11 @@ class WindowsTaskSchedulerTest {
     @Test
     fun turningChecksOffDeletesOnlyAnExistingTask() {
         queryExit = 1
-        assertNull(scheduler.apply(AlertSettings(enabled = false)))
+        assertNull(scheduler.apply(AlertSchedule(enabled = false)))
         assertEquals(1, commands.size)
 
         queryExit = 0
-        assertNull(scheduler.apply(AlertSettings(enabled = false)))
+        assertNull(scheduler.apply(AlertSchedule(enabled = false)))
         assertEquals(listOf("schtasks", "/Delete", "/TN", "Dache\\Background check", "/F"), commands.last())
     }
 

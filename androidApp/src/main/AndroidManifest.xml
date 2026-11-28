@@ -4,6 +4,10 @@
     <uses-permission android:name="android.permission.INTERNET" />
     <!-- Background checks alert through notifications; asked for when they are turned on. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Scanning a shared profile's QR code; asked for when Scan is tapped. Devices without one can still
+         import from a file or pasted text. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera.any" android:required="false" />
 
     <!-- Root managers the integrity warning looks for. Visible only because they're listed here. -->
     <queries>
@@ -29,15 +33,38 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.AppCompat.Light.NoActionBar">
 
+        <!-- singleTask: a link opened from the camera app or a share comes back to the running app, not a second copy. -->
         <activity
             android:name=".MainActivity"
             android:exported="true"
+            android:launchMode="singleTask"
             android:windowSoftInputMode="adjustResize">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- A nearby link scanned with the camera app or tapped; the app asks before receiving it. -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="dache-nearby" />
+            </intent-filter>
         </activity>
+
+        <!-- A nearby link shared as text, from a chat that doesn't make it tappable. Any text can be shared here, so
+             the share sheet names what this is for rather than offering dache for everything. -->
+        <activity-alias
+            android:name=".ReceiveNearbyLink"
+            android:exported="true"
+            android:label="@string/share_target_label"
+            android:targetActivity=".MainActivity">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="text/plain" />
+            </intent-filter>
+        </activity-alias>
 
         <receiver
             android:name=".widget.SummaryWidgetReceiver"

@@ -3,7 +3,7 @@ package dev.dache.app.desktop
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.alerts_timer
 import dev.dache.app.resources.alerts_timer_windows
-import dev.dache.core.alerts.AlertSettings
+import dev.dache.core.alerts.AlertSchedule
 import dev.dache.core.security.DpapiTokenVault
 import dev.dache.core.security.SecretServiceTokenVault
 import dev.dache.core.security.TokenVault
@@ -16,7 +16,7 @@ interface BackgroundScheduler {
     val name: String
 
     /** Null when the system agrees, else what went wrong. */
-    fun apply(settings: AlertSettings): String?
+    fun apply(schedule: AlertSchedule): String?
 }
 
 /** What differs between desktop systems: where data and tokens live, how checks are scheduled and alerts shown. */

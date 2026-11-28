@@ -1,5 +1,6 @@
 package dev.dache.app.plugins
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
@@ -49,6 +50,8 @@ import dev.dache.app.resources.action_remove
 import dev.dache.app.resources.action_update
 import dev.dache.app.resources.plugin_file_unreadable
 import dev.dache.app.resources.plugin_link_label
+import dev.dache.app.resources.plugin_off
+import dev.dache.app.resources.plugin_open_settings
 import dev.dache.app.resources.plugin_remove_body_bundled
 import dev.dache.app.resources.plugin_remove_body_only
 import dev.dache.app.resources.plugin_remove_description
@@ -95,6 +98,7 @@ fun PluginsScreen(
     viewModel: PluginsViewModel,
     state: PluginsUiState,
     onOpenMenu: (() -> Unit)?,
+    onOpenPlugin: (Plugin) -> Unit = {},
 ) {
     var removing by remember { mutableStateOf<Plugin?>(null) }
     PageScaffold(
@@ -116,10 +120,12 @@ fun PluginsScreen(
         }
         SectionCard(stringResource(Res.string.plugins_installed)) {
             Paged(state.plugins, key = "plugins-installed") { plugin ->
-                InstalledRow(plugin, onRemove = {
-                    removing =
-                        plugin
-                })
+                InstalledRow(
+                    plugin,
+                    off = plugin.id in state.off,
+                    onOpen = { onOpenPlugin(plugin) },
+                    onRemove = { removing = plugin },
+                )
             }
         }
         if (state.registry is RegistryStatus.Ready) {
@@ -210,6 +216,8 @@ private fun RegistryCard(
 @Composable
 private fun InstalledRow(
     plugin: Plugin,
+    off: Boolean,
+    onOpen: () -> Unit,
     onRemove: () -> Unit,
 ) {
     val source =
@@ -220,6 +228,12 @@ private fun InstalledRow(
         }
     val manifest = plugin.manifest
     ListItem(
+        modifier =
+            Modifier.clickable(
+                role = Role.Button,
+                onClickLabel = stringResource(Res.string.plugin_open_settings),
+                onClick = onOpen,
+            ),
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
         leadingContent = { ProviderAvatar(manifest.providerId()) },
         headlineContent = { Text(manifest.name) },
@@ -230,6 +244,7 @@ private fun InstalledRow(
                         "v${manifest.version}",
                         manifest.publisher,
                         stringResource(source),
+                        if (off) stringResource(Res.string.plugin_off) else null,
                     ).joinToString(" · "),
                 )
                 VerifiedLabel(plugin.verified)

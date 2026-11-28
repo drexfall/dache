@@ -7,6 +7,7 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -103,6 +104,89 @@ class AppLockControllerTest {
                 true
             }
             assertEquals(LockState.UNLOCKED, lock.state.value)
+        }
+
+    @Test
+    fun aShortErrandDoesNotLock() =
+        runTest(dispatcher) {
+            settings.value = AppLockSettings(enabled = true, timeout = LockTimeout.IMMEDIATELY)
+            val lock = controller()
+            lock.authenticate { true }
+
+            lock.onErrand()
+            lock.onBackground()
+            clock.advance(30.seconds)
+            lock.onForeground()
+            lock.onErrandAnswered()
+            advanceTimeBy(AppLockController.ANSWER_WAIT * 2)
+            assertEquals(LockState.UNLOCKED, lock.state.value)
+
+            // The errand is spent: the next time away locks as usual.
+            lock.onBackground()
+            lock.onForeground()
+            assertEquals(LockState.LOCKED, lock.state.value)
+        }
+
+    @Test
+    fun anAnswerJustBeforeComingBackCountsToo() =
+        runTest(dispatcher) {
+            settings.value = AppLockSettings(enabled = true, timeout = LockTimeout.IMMEDIATELY)
+            val lock = controller()
+            lock.authenticate { true }
+
+            lock.onErrand()
+            lock.onBackground()
+            clock.advance(30.seconds)
+            lock.onErrandAnswered()
+            lock.onForeground()
+            advanceTimeBy(AppLockController.ANSWER_WAIT * 2)
+
+            assertEquals(LockState.UNLOCKED, lock.state.value)
+        }
+
+    @Test
+    fun comingBackFromAnErrandWithoutItsAnswerLocks() =
+        runTest(dispatcher) {
+            settings.value = AppLockSettings(enabled = true, timeout = LockTimeout.IMMEDIATELY)
+            val lock = controller()
+            lock.authenticate { true }
+
+            // Opened a file picker, then went home and came back through the launcher: no answer comes.
+            lock.onErrand()
+            lock.onBackground()
+            clock.advance(30.seconds)
+            lock.onForeground()
+            advanceTimeBy(AppLockController.ANSWER_WAIT * 2)
+
+            assertEquals(LockState.LOCKED, lock.state.value)
+        }
+
+    @Test
+    fun aLongErrandStillLocks() =
+        runTest(dispatcher) {
+            settings.value = AppLockSettings(enabled = true, timeout = LockTimeout.IMMEDIATELY)
+            val lock = controller()
+            lock.authenticate { true }
+
+            lock.onErrand()
+            lock.onBackground()
+            clock.advance(AppLockController.ERRAND_LIMIT)
+            lock.onForeground()
+            assertEquals(LockState.LOCKED, lock.state.value)
+        }
+
+    @Test
+    fun anErrandThatNeverLeftDoesNotCoverALaterLeave() =
+        runTest(dispatcher) {
+            settings.value = AppLockSettings(enabled = true, timeout = LockTimeout.IMMEDIATELY)
+            val lock = controller()
+            lock.authenticate { true }
+
+            lock.onErrand()
+            clock.advance(10.seconds)
+            lock.onBackground()
+            lock.onForeground()
+            assertEquals(LockState.LOCKED, lock.state.value)
         }
 
     @Test

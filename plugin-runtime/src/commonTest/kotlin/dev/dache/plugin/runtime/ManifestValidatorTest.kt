@@ -41,7 +41,7 @@ class ManifestValidatorTest {
 
     @Test
     fun rejectsBadIdentity() {
-        assertProblem("manifestVersion: unsupported version 2", valid.copy(manifestVersion = 2))
+        assertProblem("manifestVersion: unsupported version 3", valid.copy(manifestVersion = 3))
         assertProblem("id: must match", valid.copy(id = "Netlify!"))
         assertProblem("version: must be MAJOR.MINOR.PATCH", valid.copy(version = "1"))
         assertProblem("capabilities[0]: unknown capability \"SITE\"", valid.copy(capabilities = listOf("SITE")))

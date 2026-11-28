@@ -5,6 +5,7 @@ import dev.dache.core.model.AccountSetting
 import dev.dache.core.model.ActionInfo
 import dev.dache.core.model.ActionPreview
 import dev.dache.core.model.ActionRequest
+import dev.dache.core.model.AlertCategory
 import dev.dache.core.model.Capability
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderIcon
@@ -53,11 +54,23 @@ interface DevOpsProvider {
 
     suspend fun fetchSnapshot(account: ConnectedAccount): Result<ProviderSnapshot>
 
+    /**
+     * Like [fetchSnapshot], leaving out what only the [pages] in [hiddenPages] show, so turning a service off
+     * saves its requests. Providers that can't split their fetch get everything.
+     */
+    suspend fun fetchSnapshot(
+        account: ConnectedAccount,
+        hiddenPages: Set<String>,
+    ): Result<ProviderSnapshot> = fetchSnapshot(account)
+
     /** Whether [fetchStatus] has a public status page to read. */
     val hasStatus: Boolean get() = false
 
     /** The provider's public status, read without any account's token. */
     suspend fun fetchStatus(): Result<ProviderStatus> = Result.failure(UnsupportedOperationException("no status page"))
+
+    /** What background checks can notify about for this provider's accounts. */
+    val alertCategories: List<AlertCategory> get() = emptyList()
 
     /** Writes this provider offers. Most offer none. */
     val actions: List<ActionInfo> get() = emptyList()

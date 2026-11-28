@@ -26,6 +26,7 @@ import dev.dache.app.boards.Layout
 import dev.dache.app.navigation.AppNavigator
 import dev.dache.app.navigation.LocalAppNavigator
 import dev.dache.core.boards.Board
+import dev.dache.core.boards.BoardBackground
 import dev.dache.core.boards.BoardIcon
 import dev.dache.core.boards.Datapoint
 import dev.dache.core.boards.Orientation
@@ -136,12 +137,19 @@ class BoardEditorTest {
     private fun show(
         widgets: List<Widget>,
         selected: String? = null,
+        background: BoardBackground? = null,
     ): Harness {
         val harness = Harness()
         rule.setContent {
             TestHost {
                 CompositionLocalProvider(LocalAppNavigator provides NoNavigation) {
-                    BoardEditorScreen(Board("b", "Ops", "default", widgets), state, harness, selected, onClose = {})
+                    BoardEditorScreen(
+                        Board("b", "Ops", "default", widgets, background = background),
+                        state,
+                        harness,
+                        selected,
+                        onClose = {},
+                    )
                 }
             }
         }
@@ -154,7 +162,7 @@ class BoardEditorTest {
 
         override fun openResource(ref: ResourceRef) = error("the editor opened a resource")
 
-        override fun openManageAccounts() = error("the editor opened account settings")
+        override fun openEditProfile() = error("the editor opened the profile")
     }
 
     private fun SemanticsNodeInteraction.bounds(): Rect = fetchSemanticsNode().boundsInRoot
@@ -421,5 +429,26 @@ class BoardEditorTest {
 
         choose("Alpha", "Remove widget")
         assertEquals(listOf("b", "new-0"), harness.order())
+    }
+
+    @Test
+    fun overABackgroundAWidgetCanBeFrosted() {
+        val harness = show(listOf(alpha), selected = "a", background = BoardBackground(preset = "ocean"))
+
+        rule.onNodeWithText("Frosted background").performScrollTo().performClick()
+        rule.waitForIdle()
+        assertEquals(
+            true,
+            harness.saved
+                .orEmpty()
+                .single()
+                .frosted,
+        )
+    }
+
+    @Test
+    fun withoutABackgroundThereIsNothingToFrost() {
+        show(listOf(alpha), selected = "a")
+        rule.onNodeWithText("Frosted background").assertDoesNotExist()
     }
 }

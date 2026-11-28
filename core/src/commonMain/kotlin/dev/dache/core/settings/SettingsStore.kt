@@ -11,13 +11,17 @@ import androidx.datastore.preferences.core.stringSetPreferencesKey
 import dev.dache.core.actions.WriteLog
 import dev.dache.core.actions.WriteLogEntry
 import dev.dache.core.alerts.AlertSettings
-import dev.dache.core.alerts.AlertStore
+import dev.dache.core.alerts.ProfileAlertState
+import dev.dache.core.alerts.ProfileAlertStore
+import dev.dache.core.alerts.alertSettingsSerializer
+import dev.dache.core.alerts.alertStatesSerializer
 import dev.dache.core.security.IntegritySignal
 import dev.dache.core.security.IntegrityWarningSettings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.builtins.ListSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.json.Json
 import okio.Path.Companion.toPath
 
@@ -37,10 +41,11 @@ interface SettingsStore {
     suspend fun setIntegrityWarning(settings: IntegrityWarningSettings)
 }
 
+@Suppress("TooManyFunctions")
 class DataStoreSettingsStore(
     private val dataStore: DataStore<Preferences>,
 ) : SettingsStore,
-    AlertStore,
+    ProfileAlertStore,
     WriteLog {
     override val confirmExternalLinks: Flow<Boolean> = dataStore.data.map { it[CONFIRM_LINKS] ?: true }
 
@@ -85,35 +90,64 @@ class DataStoreSettingsStore(
         }
     }
 
-    override val alertSettings: Flow<AlertSettings> =
+    /**
+     * A profile's own settings once it has any; until then the settings from before alerts were per profile, so
+     * every profile starts where the app was.
+     */
+    override fun alertSettings(profileId: String): Flow<AlertSettings> =
+        dataStore.data.map { prefs -> alertsByProfile(prefs)[profileId] ?: sharedAlertSettings(prefs) }
+
+    override fun alertSettings(profileIds: Collection<String>): Flow<Map<String, AlertSettings>> =
         dataStore.data.map { prefs ->
-            val defaults = AlertSettings()
-            AlertSettings(
-                enabled = prefs[ALERTS] ?: defaults.enabled,
-                intervalMinutes =
-                    prefs[ALERT_INTERVAL]?.coerceAtLeast(AlertSettings.MIN_INTERVAL_MINUTES)
-                        ?: defaults.intervalMinutes,
-                deploys = prefs[ALERT_DEPLOYS] ?: defaults.deploys,
-                monitors = prefs[ALERT_MONITORS] ?: defaults.monitors,
-                ci = prefs[ALERT_CI] ?: defaults.ci,
-            )
+            val own = alertsByProfile(prefs)
+            val shared = sharedAlertSettings(prefs)
+            profileIds.associateWith { own[it] ?: shared }
         }
 
-    override suspend fun setAlertSettings(settings: AlertSettings) {
+    override suspend fun setAlertSettings(
+        profileId: String,
+        settings: AlertSettings,
+    ) {
+        dataStore.edit { prefs ->
+            prefs[ALERTS_BY_PROFILE] =
+                alertJson.encodeToString(alertSettingsSerializer, alertsByProfile(prefs) + (profileId to settings))
+        }
+    }
+
+    override suspend fun keepProfiles(profileIds: Set<String>) {
+        dataStore.edit { prefs ->
+            val kept = alertsByProfile(prefs).filterKeys { it in profileIds }
+            prefs[ALERTS_BY_PROFILE] = alertJson.encodeToString(alertSettingsSerializer, kept)
+        }
+    }
+
+    private fun alertsByProfile(prefs: Preferences): Map<String, AlertSettings> =
+        prefs[ALERTS_BY_PROFILE]?.let { alertJson.decodeFromString(alertSettingsSerializer, it) }.orEmpty()
+
+    private fun sharedAlertSettings(prefs: Preferences): AlertSettings =
+        AlertSettings.fromKinds(
+            enabled = prefs[ALERTS] ?: false,
+            intervalMinutes = prefs[ALERT_INTERVAL] ?: AlertSettings.MIN_INTERVAL_MINUTES,
+            deploys = prefs[ALERT_DEPLOYS] ?: true,
+            monitors = prefs[ALERT_MONITORS] ?: true,
+            ci = prefs[ALERT_CI] ?: true,
+        )
+
+    override suspend fun alertStates(): Map<String, ProfileAlertState> =
+        dataStore.data
+            .first()[ALERT_STATES]
+            ?.let { alertJson.decodeFromString(alertStatesSerializer, it) }
+            .orEmpty()
+
+    override suspend fun setAlertStates(states: Map<String, ProfileAlertState>) {
         dataStore.edit {
-            it[ALERTS] = settings.enabled
-            it[ALERT_INTERVAL] = settings.intervalMinutes
-            it[ALERT_DEPLOYS] = settings.deploys
-            it[ALERT_MONITORS] = settings.monitors
-            it[ALERT_CI] = settings.ci
+            it[ALERT_STATES] = alertJson.encodeToString(alertStatesSerializer, states)
+            // Each profile took its own from these on its first check since.
+            it.remove(REPORTED_ALERTS)
         }
     }
 
-    override suspend fun reportedAlerts(): Set<String>? = dataStore.data.first()[REPORTED_ALERTS]
-
-    override suspend fun setReportedAlerts(keys: Set<String>) {
-        dataStore.edit { it[REPORTED_ALERTS] = keys }
-    }
+    override suspend fun legacyReported(): Set<String>? = dataStore.data.first()[REPORTED_ALERTS]
 
     override val entries: Flow<List<WriteLogEntry>> =
         dataStore.data.map { prefs -> prefs[WRITE_LOG]?.let { logJson.decodeFromString(logSerializer, it) }.orEmpty() }
@@ -130,6 +164,11 @@ class DataStoreSettingsStore(
         private val WRITE_LOG = stringPreferencesKey("write_log")
         private val logJson = Json { ignoreUnknownKeys = true }
         private val logSerializer = ListSerializer(WriteLogEntry.serializer())
+        private val ALERTS_BY_PROFILE = stringPreferencesKey("alerts_by_profile")
+        private val alertJson = Json { ignoreUnknownKeys = true }
+        private val ALERT_STATES = stringPreferencesKey("alert_states")
+
+        // The settings from before alerts were per profile; read only, as every profile's starting point.
         private val ALERTS = booleanPreferencesKey("alerts")
         private val ALERT_INTERVAL = intPreferencesKey("alert_interval_minutes")
         private val ALERT_DEPLOYS = booleanPreferencesKey("alert_deploys")

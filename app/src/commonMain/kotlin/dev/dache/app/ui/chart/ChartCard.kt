@@ -26,6 +26,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import dev.dache.app.boards.LocalCardOpacity
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.chart_show_chart
 import dev.dache.app.resources.chart_show_table
@@ -70,7 +71,7 @@ fun ChartCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = MaterialTheme.shapes.medium,
-        color = colors.surface,
+        color = colors.surface.copy(alpha = colors.surface.alpha * LocalCardOpacity.current),
         border = BorderStroke(1.dp, colors.border),
     ) {
         Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

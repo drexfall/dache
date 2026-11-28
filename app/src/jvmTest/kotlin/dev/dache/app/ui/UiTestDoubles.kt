@@ -23,7 +23,8 @@ import dev.dache.core.account.InMemoryProfileStore
 import dev.dache.core.actions.WriteLog
 import dev.dache.core.actions.WriteLogEntry
 import dev.dache.core.alerts.AlertSettings
-import dev.dache.core.alerts.AlertStore
+import dev.dache.core.alerts.ProfileAlertState
+import dev.dache.core.alerts.ProfileAlertStore
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.security.TokenKey
 import dev.dache.plugin.registry.PluginState
@@ -38,6 +39,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.runBlocking
 
@@ -62,19 +64,27 @@ fun TestHost(
     }
 }
 
-class InMemoryAlertStore : AlertStore {
-    private val settings = MutableStateFlow(AlertSettings())
-    private var reported: Set<String>? = null
-    override val alertSettings: Flow<AlertSettings> = settings
+class InMemoryAlertStore : ProfileAlertStore {
+    private val settings = MutableStateFlow(mapOf<String, AlertSettings>())
+    private var states = emptyMap<String, ProfileAlertState>()
 
-    override suspend fun setAlertSettings(settings: AlertSettings) {
-        this.settings.value = settings
+    override fun alertSettings(profileId: String): Flow<AlertSettings> =
+        settings.map { it[profileId] ?: AlertSettings() }
+
+    override fun alertSettings(profileIds: Collection<String>): Flow<Map<String, AlertSettings>> =
+        settings.map { own -> profileIds.associateWith { own[it] ?: AlertSettings() } }
+
+    override suspend fun setAlertSettings(
+        profileId: String,
+        settings: AlertSettings,
+    ) {
+        this.settings.update { it + (profileId to settings) }
     }
 
-    override suspend fun reportedAlerts(): Set<String>? = reported
+    override suspend fun alertStates(): Map<String, ProfileAlertState> = states
 
-    override suspend fun setReportedAlerts(keys: Set<String>) {
-        reported = keys
+    override suspend fun setAlertStates(states: Map<String, ProfileAlertState>) {
+        this.states = states
     }
 }
 

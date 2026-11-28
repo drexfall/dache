@@ -4,9 +4,12 @@ import dev.dache.core.account.AccountRepository
 import dev.dache.core.account.tokenKey
 import dev.dache.core.fakes.InMemoryAccountStore
 import dev.dache.core.fakes.InMemoryTokenVault
+import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.Profile
 import dev.dache.core.model.ProviderError
 import dev.dache.core.model.ProviderId
+import dev.dache.core.provider.DevOpsProvider
+import dev.dache.core.provider.ProviderChoices
 import dev.dache.core.provider.mock.MockProvider
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -40,6 +43,45 @@ class DashboardRepositoryTest {
         val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
         return accounts to DashboardRepository(accounts, scope, clock)
     }
+
+    @Test
+    fun aProviderTurnedOffHidesItsAccountsAndHiddenPagesAreNeitherListedNorFetched() =
+        runTest {
+            val hiddenAsked = mutableListOf<Set<String>>()
+            val netlify = providers.getValue(ProviderId.NETLIFY)
+            val recording =
+                object : DevOpsProvider by netlify {
+                    override suspend fun fetchSnapshot(
+                        account: ConnectedAccount,
+                        hiddenPages: Set<String>,
+                    ) = netlify.fetchSnapshot(account).also { hiddenAsked += hiddenPages }
+                }
+            val accounts =
+                AccountRepository(
+                    InMemoryAccountStore(),
+                    vault,
+                    providers + (ProviderId.NETLIFY to recording),
+                )
+            val scope = CoroutineScope(backgroundScope.coroutineContext + UnconfinedTestDispatcher(testScheduler))
+            val dashboard = DashboardRepository(accounts, scope, clock)
+            val site = accounts.connect(ProviderId.NETLIFY, "fake-token-123").getOrThrow()
+            accounts.connect(ProviderId.GITHUB, "fake-token-456").getOrThrow()
+            val hidden = netlify.pages.first().id
+
+            accounts.catalog.replace(
+                accounts.catalog.providers.value,
+                ProviderChoices(
+                    off = setOf(ProviderId.GITHUB),
+                    hiddenPages = mapOf(ProviderId.NETLIFY to setOf(hidden)),
+                ),
+            )
+            val state = dashboard.refreshAndGet()
+
+            assertEquals(listOf(site), state.accounts, "the GitHub account is kept but out of sight")
+            assertEquals(listOf(site.id), state.results.map { it.account.id })
+            assertEquals(listOf(setOf(hidden)), hiddenAsked)
+            assertTrue(state.pages(ProviderId.NETLIFY).none { it.id == hidden })
+        }
 
     @Test
     fun oneFailingAccountKeepsTheOthers() =

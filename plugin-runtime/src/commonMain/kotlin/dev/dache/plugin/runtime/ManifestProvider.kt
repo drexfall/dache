@@ -6,6 +6,7 @@ import dev.dache.core.model.AccountSetting
 import dev.dache.core.model.ActionInfo
 import dev.dache.core.model.ActionPreview
 import dev.dache.core.model.ActionRequest
+import dev.dache.core.model.AlertCategory
 import dev.dache.core.model.Capability
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderError
@@ -86,6 +87,8 @@ class ManifestProvider(
 
     override val actions: List<ActionInfo> get() = executor.infos
 
+    override val alertCategories: List<AlertCategory> = AlertRules.categories(manifest)
+
     override val accountSettings: List<AccountSetting> =
         manifest.settings.map { AccountSetting(it.key, it.label, it.hint, it.required) }
 
@@ -119,16 +122,27 @@ class ManifestProvider(
     }
 
     override suspend fun fetchSnapshot(account: ConnectedAccount): Result<ProviderSnapshot> =
+        fetchSnapshot(account, emptySet())
+
+    override suspend fun fetchSnapshot(
+        account: ConnectedAccount,
+        hiddenPages: Set<String>,
+    ): Result<ProviderSnapshot> =
         attempt {
-            withContext(RequestBudget(manifest.limits.maxRequestsPerRefresh) + RefreshCache()) { fetch(account) }
+            withContext(RequestBudget(manifest.limits.maxRequestsPerRefresh) + RefreshCache()) {
+                fetch(account, hiddenResourceKeys(manifest, hiddenPages))
+            }
         }
 
-    private suspend fun fetch(account: ConnectedAccount): ProviderSnapshot {
+    private suspend fun fetch(
+        account: ConnectedAccount,
+        skipped: Set<String>,
+    ): ProviderSnapshot {
         val context = AccountContext(vault.tokenFor(account), account.settings)
         val binder = Binder(id, account.id)
         val targets = mutableMapOf<String, JsonElement>()
         val snapshot =
-            resources.fold(ProviderSnapshot()) { snapshot, resource ->
+            resources.filter { it.key !in skipped }.fold(ProviderSnapshot()) { snapshot, resource ->
                 val fetched =
                     readable(resource.optional) { records(resource, lists.items(resource, context), context) }
                         .getOrElse { Fetched.unread(it, resource.permission) }

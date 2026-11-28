@@ -5,6 +5,7 @@ import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.Profile
 import dev.dache.core.model.Profiles
 import dev.dache.core.model.ProviderError
+import dev.dache.core.model.ProviderIcon
 import dev.dache.core.model.ProviderId
 import dev.dache.core.model.TokenCheck
 import dev.dache.core.model.TokenPermission
@@ -50,10 +51,13 @@ class AccountRepository(
             accounts.map { it.copy(providerId = catalog.resolve(it.providerId), profileId = profiles.owner(it)) }
         }
 
-    /** The active profile's accounts: what the dashboard shows and refreshes. */
+    /**
+     * The active profile's accounts: what the dashboard shows and refreshes. Accounts of a provider the profile
+     * turned off stay stored but are left out until it's turned on again.
+     */
     val activeAccounts: Flow<List<ConnectedAccount>> =
-        combine(accounts, profileStore.profiles) { accounts, profiles ->
-            accounts.filter { it.profileId == profiles.active.id }
+        combine(accounts, profileStore.profiles, catalog.choices) { accounts, profiles, choices ->
+            accounts.filter { it.profileId == profiles.active.id && it.providerId !in choices.off }
         }
 
     /** What [providerId]'s token check reports on, to list before a token is checked. */
@@ -156,6 +160,16 @@ class AccountRepository(
         val trimmed = name.trim().takeIf { it.isNotEmpty() } ?: return
         profileStore.updateProfiles { profiles ->
             profiles.copy(all = profiles.all.map { if (it.id == id) it.copy(name = trimmed) else it })
+        }
+    }
+
+    /** Shows [picture] for profile [id], or its initial again when null. */
+    suspend fun setProfilePicture(
+        id: String,
+        picture: ProviderIcon?,
+    ) {
+        profileStore.updateProfiles { profiles ->
+            profiles.copy(all = profiles.all.map { if (it.id == id) it.withPicture(picture) else it })
         }
     }
 

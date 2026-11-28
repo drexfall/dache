@@ -10,6 +10,7 @@ import dev.dache.core.model.ServicePage
 import dev.dache.core.model.ServiceStatus
 import dev.dache.core.model.TokenPermission
 import dev.dache.plugin.api.ManifestJson
+import dev.dache.plugin.api.PageSpec
 import dev.dache.plugin.api.PluginManifest
 import dev.dache.plugin.api.ServiceSpec
 import dev.dache.plugin.runtime.http.createPluginHttpClient
@@ -156,6 +157,29 @@ class ServicesTest {
             )
             assertEquals(emptySet(), snapshot.missingPermissions)
         }
+
+    @Test
+    fun aHiddenPageIsNeitherFetchedNorShown() =
+        runTest {
+            val requested = mutableListOf<String>()
+            val snapshot =
+                provider(
+                    requested = requested,
+                ).fetchSnapshot(account, hiddenPages = setOf("dns", "storage")).getOrThrow()
+
+            assertTrue(requested.none { it.startsWith("/zones") || it == "/buckets" }, "requested $requested")
+            assertEquals(emptyList(), snapshot.domains)
+            assertEquals(emptyList(), snapshot.dnsRecords)
+            assertEquals(listOf("tunnel", "tunnel"), snapshot.services.map { it.service })
+        }
+
+    @Test
+    fun aResourceAnotherShownPageListsIsStillFetched() {
+        val pages = manifest.copy(pages = manifest.pages + PageSpec("all", "All", listOf("domain")))
+
+        assertEquals(setOf("dnsRecord"), hiddenResourceKeys(pages, setOf("dns")))
+        assertEquals(setOf("domain", "dnsRecord"), hiddenResourceKeys(pages, setOf("dns", "all")))
+    }
 
     @Test
     fun anOptionalListTheTokenCantReadIsLeftOut() =

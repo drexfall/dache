@@ -138,6 +138,44 @@ class AccountsViewModelTest {
         }
 
     @Test
+    fun aSharedSetupFillsOnlyWhatTheProviderAsksAndSaysWhereItCameFrom() =
+        runTest(dispatcher) {
+            val graph =
+                TestGraph(CoroutineScope(backgroundScope.coroutineContext + dispatcher)) { vault ->
+                    val mock = MockProvider(ProviderId.VERCEL, vault, latency = Duration.ZERO)
+                    val withSettings =
+                        object : DevOpsProvider by mock {
+                            override val accountSettings =
+                                listOf(AccountSetting("team", "Team slug"), AccountSetting("certificate", "Pin"))
+                        }
+                    mapOf(ProviderId.VERCEL to withSettings)
+                }
+            val viewModel = AccountsViewModel(graph.accounts, graph.dashboard)
+
+            viewModel.state.test {
+                viewModel.startAddingFrom(
+                    ProviderId.VERCEL,
+                    mapOf("team" to "acme", "certificate" to "AA:BB", "unasked" to "x"),
+                )
+                val form = assertNotNull(expectMostRecentItem().addAccount)
+                assertEquals(ProviderId.VERCEL, form.provider)
+                assertEquals(
+                    mapOf("team" to "acme"),
+                    form.settingValues,
+                    "no pin, nothing the provider doesn't ask for",
+                )
+                assertTrue(form.isFromSetup("team"))
+
+                viewModel.updateSetting("team", "mine")
+                assertFalse(
+                    assertNotNull(expectMostRecentItem().addAccount).isFromSetup("team"),
+                    "changed, so it's ours",
+                )
+                cancelAndIgnoreRemainingEvents()
+            }
+        }
+
+    @Test
     fun switchingProviderClearsSettings() =
         runTest(dispatcher) {
             val graph = TestGraph(CoroutineScope(backgroundScope.coroutineContext + dispatcher))

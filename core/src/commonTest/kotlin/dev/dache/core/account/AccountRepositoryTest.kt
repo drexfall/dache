@@ -4,15 +4,19 @@ import dev.dache.core.fakes.InMemoryAccountStore
 import dev.dache.core.fakes.InMemoryTokenVault
 import dev.dache.core.model.Profile
 import dev.dache.core.model.ProviderError
+import dev.dache.core.model.ProviderIcon
 import dev.dache.core.model.ProviderId
 import dev.dache.core.provider.mock.MockProvider
 import dev.dache.core.security.VaultUnavailableException
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
+import kotlin.test.assertContentEquals
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
 import kotlin.test.assertIs
+import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
 import kotlin.time.Duration
 
@@ -166,6 +170,25 @@ class AccountRepositoryTest {
                 profileRepository.profiles
                     .first()
                     .active.name,
+            )
+        }
+
+    @Test
+    fun aProfileShowsAnUploadedPictureUntilItIsRemoved() =
+        runTest {
+            val work = profileRepository.createProfile("Work")!!
+            val picture = assertNotNull(ProviderIcon.of(byteArrayOf(-1, -40, -1, -32)))
+
+            profileRepository.setProfilePicture(work.id, picture)
+            val shown = profileRepository.profiles.first().active
+            assertContentEquals(picture.bytes, shown.uploadedPicture?.bytes)
+            assertEquals("Work", shown.name, "the name stays")
+
+            profileRepository.setProfilePicture(work.id, null)
+            assertNull(
+                profileRepository.profiles
+                    .first()
+                    .active.uploadedPicture,
             )
         }
 

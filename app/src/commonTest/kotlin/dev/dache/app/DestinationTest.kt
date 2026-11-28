@@ -96,10 +96,19 @@ class DestinationTest {
     }
 
     @Test
+    fun aStackSavedWithAccountManagementOpensEditProfile() {
+        assertEquals(
+            listOf(Destination.Home, Destination.EditProfile),
+            BackStackSaver.restore(listOf("home", "accounts")),
+        )
+    }
+
+    @Test
     fun saverRoundTripsTheWholeStack() {
         val stack =
             start
-                .push(Destination.ManageAccounts)
+                .push(Destination.EditProfile)
+                .push(Destination.Preferences)
                 .push(Destination.Account("cf-acc"))
                 .push(Destination.Service("cf-acc", "r2"))
                 .push(worker)

@@ -32,6 +32,8 @@ import dev.dache.app.resources.action_connect
 import dev.dache.app.resources.action_create_token
 import dev.dache.app.resources.action_trust_certificate
 import dev.dache.app.resources.add_account_title
+import dev.dache.app.resources.setting_from_setup
+import dev.dache.app.resources.setting_from_setup_warning
 import dev.dache.app.resources.setting_optional_label
 import dev.dache.app.resources.token_label
 import dev.dache.app.resources.trust_certificate_body
@@ -143,6 +145,13 @@ private fun AddAccountForm(
             supportingText = state.error?.let { { Text(errorMessage(it)) } },
             modifier = Modifier.fillMaxWidth(),
         )
+        if (state.fromSetup.isNotEmpty()) {
+            Text(
+                stringResource(Res.string.setting_from_setup_warning),
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
         state.settings.forEachIndexed { index, setting ->
             val last = index == state.settings.lastIndex
             OutlinedTextField(
@@ -160,7 +169,13 @@ private fun AddAccountForm(
                 singleLine = true,
                 keyboardOptions = KeyboardOptions(imeAction = if (last) ImeAction.Done else ImeAction.Next),
                 keyboardActions = KeyboardActions(onDone = { onSubmit() }),
-                supportingText = setting.hint?.let { { Text(it) } },
+                supportingText =
+                    if (state.isFromSetup(setting.key)) {
+                        { Text(stringResource(Res.string.setting_from_setup)) }
+                    } else {
+                        setting.hint?.let { { Text(it) } }
+                    },
+                isError = state.isFromSetup(setting.key),
                 modifier = Modifier.fillMaxWidth(),
             )
         }

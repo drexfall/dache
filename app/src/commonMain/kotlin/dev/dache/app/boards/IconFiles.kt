@@ -14,11 +14,13 @@ import kotlin.math.roundToInt
 
 /**
  * Returns a function that asks the user for an image and passes its bytes to [onPicked], or null when the file
- * can't be read or is larger than [maxBytes]. Nothing is called when the user cancels.
+ * can't be read or is larger than [maxBytes]. Nothing is called when the user cancels. [title] heads the file
+ * dialog where the platform shows one.
  */
 @Composable
 expect fun rememberImageFilePicker(
     maxBytes: Int,
+    title: String,
     onPicked: (ByteArray?) -> Unit,
 ): () -> Unit
 
@@ -71,7 +73,8 @@ fun iconFromUpload(bytes: ByteArray): ProviderIcon? {
     return decodeImage(bytes, ICON_SIDE)?.scaledToFit(ICON_SIDE)?.encodeToPng()?.let(ProviderIcon::of)
 }
 
-private fun ImageBitmap.scaledToFit(side: Int): ImageBitmap {
+/** [this] scaled down, keeping its aspect, so its longer side is at most [side] pixels. */
+internal fun ImageBitmap.scaledToFit(side: Int): ImageBitmap {
     val largest = max(width, height)
     if (largest <= side) return this
     val scale = side.toFloat() / largest

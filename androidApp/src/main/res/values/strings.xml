@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">dache</string>
+    <string name="share_target_label">dache nearby link</string>
+    <string name="link_not_nearby">There’s no dache nearby link in that.</string>
 
     <string name="widget_summary_name">dache status</string>
     <string name="widget_summary_description">Failing deploys, down monitors, expiring domains and failed CI runs at a glance.</string>
@@ -34,13 +36,9 @@
     <string name="status_paused">– Paused</string>
 
     <string name="lock_prompt_title">Unlock dache</string>
-    <string name="alerts_channel">Alerts</string>
-    <string name="alerts_channel_description">Failed deploys, monitors going down and failed CI runs found by background checks.</string>
+    <string name="profile_default">Default</string>
     <plurals name="alerts_summary">
         <item quantity="one">%1$d new problem</item>
         <item quantity="other">%1$d new problems</item>
     </plurals>
-    <string name="alert_deploy_failed">A deploy failed</string>
-    <string name="alert_monitor_down">A monitor is down</string>
-    <string name="alert_ci_failed">A CI run failed</string>
 </resources>

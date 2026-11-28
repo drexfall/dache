@@ -15,6 +15,7 @@ import dev.dache.core.boards.Board
 import dev.dache.core.dashboard.DashboardState
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderId
+import dev.dache.core.model.ServicePage
 import org.junit.Rule
 import org.junit.Test
 import kotlin.test.assertEquals
@@ -36,7 +37,6 @@ class SidebarMenuTest {
                         state = DashboardState(accounts = listOf(account)),
                         current = Destination.Board("home"),
                         onSelect = { selected += it },
-                        onAddAccount = {},
                         boards = listOf(Board("home", "Overview", "default"), Board("ops", "Ops", "default")),
                     )
                 }
@@ -72,5 +72,32 @@ class SidebarMenuTest {
         choose("Open in Netlify", on = "acme")
         assertEquals(listOf(Destination.Account("n1"), Destination.AccountSettings("n1")), selected)
         assertEquals(listOf("https://app.netlify.com"), opened)
+    }
+
+    @Test
+    fun clickingTheOpenAccountFoldsItsPagesAndClickingAgainShowsThem() {
+        rule.setContent {
+            TestHost {
+                Sidebar(
+                    state =
+                        DashboardState(
+                            accounts = listOf(account),
+                            pages = mapOf(ProviderId.NETLIFY to listOf(ServicePage("dns", "DNS"))),
+                        ),
+                    current = Destination.Account(account.id),
+                    onSelect = { selected += it },
+                )
+            }
+        }
+        rule.onNodeWithText("DNS").assertExists()
+
+        rule.onNodeWithText("acme").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("DNS").assertDoesNotExist()
+        assertEquals(emptyList(), selected, "folding stays on the page")
+
+        rule.onNodeWithText("acme").performClick()
+        rule.waitForIdle()
+        rule.onNodeWithText("DNS").assertExists()
     }
 }

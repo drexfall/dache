@@ -31,7 +31,7 @@ class TrayNotifier : DesktopNotifier {
         tray.add(icon)
         try {
             alerts.forEach { alert ->
-                val title = if (hideDetails) genericTitle(alert.kind) else alert.title
+                val title = notificationTitle(alert, hideDetails)
                 icon.displayMessage(title, if (hideDetails) "" else alert.body, TrayIcon.MessageType.WARNING)
             }
             Thread.sleep(SHOW_MILLIS)
