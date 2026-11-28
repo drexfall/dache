@@ -476,6 +476,8 @@
     <string name="context_widget_edit">Edit widget</string>
     <string name="context_widget_duplicate">Duplicate</string>
     <string name="context_widget_remove">Remove widget</string>
+    <string name="widget_remove_title">Remove %1$s?</string>
+    <string name="widget_remove_body">It comes off this board. Add it again from the editor’s library.</string>
     <string name="widget_field_size">Size</string>
     <string name="widget_field_height">Height</string>
     <string name="widget_height_rows">%1$d rows</string>

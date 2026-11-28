@@ -16,8 +16,9 @@ import dev.dache.core.boards.Widget
 import org.jetbrains.compose.resources.stringResource
 
 /**
- * A right click on [widget] on the board: edit it, copy it into the first free spot or remove it, then edit the
- * whole board or its name and icon. The same things a touch user reaches through a long press and the top bar.
+ * A right click on [widget] on the board: edit it, copy it into the first free spot (while the board has room) or
+ * remove it, which [onRemove] confirms first, then edit the whole board or its name and icon. The same things a
+ * touch user reaches through a long press and the top bar.
  */
 @Composable
 internal fun boardWidgetMenu(
@@ -26,12 +27,16 @@ internal fun boardWidgetMenu(
     actions: BoardActions,
     onEdit: (widgetId: String?) -> Unit,
     onCustomize: () -> Unit,
+    onRemove: () -> Unit,
 ): List<ContextMenuItem> =
     listOf(
         ContextMenuItem(stringResource(Res.string.context_widget_edit), icon = Icons.Filled.Edit) {
             onEdit(widget.id)
         },
-        ContextMenuItem(stringResource(Res.string.context_widget_duplicate)) {
+        ContextMenuItem(
+            stringResource(Res.string.context_widget_duplicate),
+            enabled = board.widgets.size < Board.MAX_WIDGETS,
+        ) {
             // Without a spot of its own, the copy goes in the first free one.
             actions.saveWidgets(board.widgets + widget.copy(id = actions.newWidgetId()), board.layouts)
         },
@@ -39,9 +44,8 @@ internal fun boardWidgetMenu(
             stringResource(Res.string.context_widget_remove),
             icon = Icons.Filled.Delete,
             destructive = true,
-        ) {
-            actions.saveWidgets(board.widgets.filterNot { it.id == widget.id }, board.layouts)
-        },
+            onClick = onRemove,
+        ),
         ContextMenuItem(stringResource(Res.string.board_open_editor), startsGroup = true) { onEdit(null) },
         ContextMenuItem(stringResource(Res.string.board_customize), onClick = onCustomize),
     )
@@ -56,7 +60,9 @@ internal fun canvasWidgetMenu(
     state: BoardEditorState,
 ): List<ContextMenuItem> =
     listOf(
-        ContextMenuItem(stringResource(Res.string.context_widget_duplicate)) { state.add(widget) },
+        ContextMenuItem(stringResource(Res.string.context_widget_duplicate), enabled = state.canAdd) {
+            state.add(widget)
+        },
         // No icons here: one on remove alone would leave the other entry indented around an empty slot.
         ContextMenuItem(stringResource(Res.string.context_widget_remove), destructive = true, startsGroup = true) {
             state.remove(widget.id)
