@@ -202,6 +202,15 @@ class BoardScreenTest {
         rule.waitForIdle()
         assertEquals(listOf("s1"), harness.opened.map { it.nativeId })
 
+        // A mouse held down is someone reading the chart; only a finger opens the editor.
+        rule.onNodeWithText("Sites").performMouseInput {
+            press()
+            advanceEventTime(1_000)
+            release()
+        }
+        rule.waitForIdle()
+        assertEquals(emptyList<String?>(), harness.edits)
+
         rule.onNodeWithText("Sites").performTouchInput { longClick() }
         rule.waitForIdle()
         assertEquals(listOf<String?>("s"), harness.edits)

@@ -64,6 +64,9 @@ class BoardEditorState(
 
     val selected: Widget? get() = widgets.firstOrNull { it.id == selectedId }
 
+    /** Whether the board has room for another widget; it holds at most [Board.MAX_WIDGETS]. */
+    val canAdd: Boolean get() = widgets.size < Board.MAX_WIDGETS
+
     /** Where every widget sits in the current [orientation]. */
     val layout: Layout get() = layouts.getValue(orientation)
 
@@ -134,6 +137,7 @@ class BoardEditorState(
 
     /** Adds a copy of library [template] in the first free spot, either way up, and selects it. */
     fun add(template: Widget) {
+        if (!canAdd) return
         val widget = template.copy(id = newId()).normalized()
         selectedId = widget.id
         commit(widgets + widget, layouts.mapValues { (orientation, layout) -> layout.withFree(widget, orientation) })
@@ -150,6 +154,7 @@ class BoardEditorState(
         grab: Offset,
         size: Size,
     ) {
+        if (isNew && !canAdd) return
         val dragged = if (isNew) widget.copy(id = newId()).normalized() else widget
         if (!isNew) selectedId = widget.id
         gestureStart = layout

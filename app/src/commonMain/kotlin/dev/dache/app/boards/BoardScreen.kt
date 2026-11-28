@@ -319,11 +319,13 @@ fun BoardPage(
     onConnectAccount: () -> Unit,
 ) {
     board ?: return
+    // The newest callback: one remembered with the board would see the boards as they were when the page opened.
+    val deleted by rememberUpdatedState(onDeleted)
     key(board.id) {
         BoardScreen(
             board = board,
             state = state,
-            actions = remember(board.id) { viewModel.actionsFor(board.id) { onDeleted(board.id) } },
+            actions = remember(board.id) { viewModel.actionsFor(board.id) { deleted(board.id) } },
             onEdit = onEdit,
             onRefresh = onRefresh,
             onOpenMenu = onOpenMenu,

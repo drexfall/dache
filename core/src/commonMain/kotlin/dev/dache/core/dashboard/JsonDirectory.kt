@@ -51,6 +51,13 @@ class JsonDirectory(
         fileSystem.atomicMove(tmp, path)
     }
 
+    /** Deletes [key]'s file, if there is one; nothing else. */
+    suspend fun delete(key: String) =
+        withContext(io) {
+            runCatching { fileSystem.delete(fileFor(key), mustExist = false) }
+            Unit
+        }
+
     /** Deletes every file whose key isn't in [keys]. */
     suspend fun keepOnly(keys: Collection<String>) =
         withContext(io) {

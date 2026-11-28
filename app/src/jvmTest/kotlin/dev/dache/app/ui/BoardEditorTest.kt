@@ -16,6 +16,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
@@ -239,6 +240,36 @@ class BoardEditorTest {
         rule.onNodeWithContentDescription("Star").performClick()
         rule.waitForIdle()
         assertEquals(BoardIcon.ofSymbol("star"), harness.savedIcon)
+    }
+
+    @Test
+    fun aWidgetTitleTakesASpaceTypedBeforeTheNextWord() {
+        val harness = show(listOf(alpha), selected = "a")
+        val field = rule.onNode(hasSetTextAction() and hasText("Alpha"))
+
+        // One key at a time, as a person types: the space has to survive until the next letter comes.
+        field.performScrollTo().performTextReplacement("Alpha ")
+        rule.onNode(hasSetTextAction() and hasText("Alpha ")).performTextInput("x")
+        rule.waitForIdle()
+
+        assertEquals(
+            "Alpha x",
+            harness.saved
+                .orEmpty()
+                .single()
+                .title,
+        )
+    }
+
+    @Test
+    fun aBoardNameTypedWhileTheSaveLagsIsKept() {
+        val harness = show(emptyList())
+
+        rule.onNode(hasSetTextAction() and hasText("Ops")).performScrollTo().performTextReplacement("Ops team")
+        rule.waitForIdle()
+
+        rule.onNode(hasSetTextAction() and hasText("Ops team")).assertExists()
+        assertEquals("Ops team", harness.name)
     }
 
     @Test

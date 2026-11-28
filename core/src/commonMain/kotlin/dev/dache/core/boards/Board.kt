@@ -37,31 +37,32 @@ data class Board(
         )
     }
 
-    /** [widget] in place of the one with its id, or added at the end. */
+    /** [widget] in place of the one with its id, or added at the end while there's room for it. */
     fun withWidget(widget: Widget): Board {
         val normalized = widget.normalized()
         val index = widgets.indexOfFirst { it.id == widget.id }
-        return copy(
-            widgets =
-                if (index < 0) {
-                    widgets + normalized
-                } else {
-                    widgets.toMutableList().apply { set(index, normalized) }
-                },
-        )
+        return when {
+            index >= 0 -> copy(widgets = widgets.toMutableList().apply { set(index, normalized) })
+            widgets.size < MAX_WIDGETS -> copy(widgets = widgets + normalized)
+            else -> this
+        }
     }
 
     fun withoutWidget(id: String): Board =
         copy(widgets = widgets.filterNot { it.id == id }, layouts = layouts.mapValues { (_, layout) -> layout - id })
 
-    /** These [widgets], each made valid, placed by [layouts]; what the editor saves. */
+    /**
+     * These [widgets], each made valid, placed by [layouts]; what the editor saves. A widget whose id another has
+     * already taken is dropped, and so is every widget past [MAX_WIDGETS].
+     */
     fun withWidgets(
         widgets: List<Widget>,
         layouts: Map<Orientation, Map<String, Placement>> = this.layouts,
     ): Board {
-        val ids = widgets.map { it.id }.toSet()
+        val kept = widgets.distinctBy { it.id }.take(MAX_WIDGETS)
+        val ids = kept.map { it.id }.toSet()
         return copy(
-            widgets = widgets.map { it.normalized() },
+            widgets = kept.map { it.normalized() },
             layouts =
                 layouts.mapValues { (_, layout) ->
                     layout.filterKeys { it in ids }.mapValues { (_, placement) -> placement.normalized() }
@@ -71,6 +72,9 @@ data class Board(
 
     companion object {
         const val MAX_NAME_LENGTH = 40
+
+        /** The most widgets a board holds; more would make it too long to draw. */
+        const val MAX_WIDGETS = 40
     }
 }
 
