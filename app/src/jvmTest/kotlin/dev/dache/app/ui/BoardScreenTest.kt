@@ -1,6 +1,7 @@
 package dev.dache.app.ui
 
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
@@ -9,6 +10,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
 import dev.dache.app.boards.BoardActions
@@ -36,6 +38,7 @@ import org.junit.Test
 import kotlin.test.assertEquals
 import kotlin.time.Clock
 
+@OptIn(ExperimentalTestApi::class)
 class BoardScreenTest {
     @get:Rule
     val rule = createComposeRule()
@@ -193,6 +196,15 @@ class BoardScreenTest {
         rule.onNodeWithText("shop").performClick()
         rule.waitForIdle()
         assertEquals(listOf("s1"), harness.opened.map { it.nativeId })
+
+        // A mouse held down is someone reading the chart; only a finger opens the editor.
+        rule.onNodeWithText("Sites").performMouseInput {
+            press()
+            advanceEventTime(1_000)
+            release()
+        }
+        rule.waitForIdle()
+        assertEquals(emptyList<String?>(), harness.edits)
 
         rule.onNodeWithText("Sites").performTouchInput { longClick() }
         rule.waitForIdle()

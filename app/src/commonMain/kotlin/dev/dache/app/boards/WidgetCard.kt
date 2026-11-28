@@ -22,6 +22,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -274,13 +275,15 @@ internal fun WidgetTitle(title: String) {
 }
 
 /**
- * Calls [action] when a pointer is held still for the long-press timeout. It watches in the initial pass and
+ * Calls [action] when a finger is held still for the long-press timeout. It watches in the initial pass and
  * consumes nothing, so the charts inside keep their own hover and tap handling.
  */
 private fun Modifier.onLongPress(action: () -> Unit): Modifier =
     pointerInput(action) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // Touch only: a mouse held on a chart is someone reading it, and its user has the edit button.
+            if (down.type != PointerType.Touch) return@awaitEachGesture
             val released =
                 withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                     var lifted = false
