@@ -56,7 +56,7 @@ object ManifestSchema {
             mapOf(
                 "\$schema" to JsonPrimitive("https://json-schema.org/draft/2020-12/schema"),
                 "\$id" to JsonPrimitive(ID),
-                "title" to JsonPrimitive("Dache plugin manifest"),
+                "title" to JsonPrimitive("dache plugin manifest"),
             ) + root + ("\$defs" to JsonObject(defs)),
         )
     }
