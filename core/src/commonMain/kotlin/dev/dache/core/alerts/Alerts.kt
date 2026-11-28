@@ -71,6 +71,9 @@ interface ProfileAlertStore {
     suspend fun reportedAlerts(): Set<String>?
 
     suspend fun setReportedAlerts(keys: Set<String>)
+
+    /** Forgets the settings of every profile not in [profileIds], such as one that was deleted. */
+    suspend fun keepProfiles(profileIds: Set<String>) = Unit
 }
 
 /** [store] seen through the active profile in [profiles]: its settings, following every switch. */

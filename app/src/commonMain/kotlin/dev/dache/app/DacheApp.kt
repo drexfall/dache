@@ -214,7 +214,7 @@ private fun DacheContent(
             )
         }
     val actionsViewModel = viewModel { actionsViewModel(container, platform.lockAuthenticator) }
-    val profilesViewModel = viewModel { ProfilesViewModel(container.accountRepository) }
+    val profilesViewModel = viewModel { ProfilesViewModel(container.accountRepository) { container.deleteProfile(it) } }
     val profiles by profilesViewModel.profiles.collectAsStateWithLifecycle()
     val boardsViewModel = viewModel { BoardsViewModel(container.boardRepository) }
     val boards by boardsViewModel.boards.collectAsStateWithLifecycle()

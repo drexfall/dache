@@ -14,6 +14,8 @@ import kotlinx.coroutines.launch
 /** The profiles, which one is shown, and switching between them; for the sidebar's switcher and account moves. */
 class ProfilesViewModel(
     private val accounts: AccountRepository,
+    /** Deletes a profile and whatever else it kept; by default only its accounts, for tests. */
+    private val deleteProfile: suspend (String) -> Unit = { accounts.deleteProfile(it) },
 ) : ViewModel() {
     val profiles: StateFlow<Profiles> =
         accounts.profiles.stateIn(viewModelScope, SharingStarted.Eagerly, Profiles())
@@ -57,7 +59,7 @@ class ProfilesViewModel(
     }
 
     fun delete(id: String) {
-        viewModelScope.launch { accounts.deleteProfile(id) }
+        viewModelScope.launch { deleteProfile(id) }
     }
 
     fun moveAccount(

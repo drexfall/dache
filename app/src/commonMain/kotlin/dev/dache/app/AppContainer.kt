@@ -34,6 +34,7 @@ import dev.dache.plugin.runtime.http.createPluginHttpClient
 import dev.dache.plugin.runtime.providerFor
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
@@ -72,6 +73,7 @@ class AppContainer(
 ) {
     val settingsStore: SettingsStore = stores.settings
     val alertStore: AlertStore = ActiveProfileAlertStore(stores.alerts, stores.profiles.profiles)
+    private val profileAlerts: ProfileAlertStore = stores.alerts
     val writeLog: WriteLog = stores.writeLog
     private val accountStore = stores.accounts
     private val pluginStore = stores.plugins
@@ -140,5 +142,22 @@ class AppContainer(
     /** Fire-and-forget refresh for entry points outside the UI tree, e.g. a keyboard shortcut. */
     fun refreshInBackground() {
         scope.launch { dashboardRepository.refresh() }
+    }
+
+    /**
+     * Deletes profile [id] with its accounts, and forgets the plugins and alert settings it kept. Returns whether it
+     * was deleted: the last profile can't be.
+     */
+    suspend fun deleteProfile(id: String): Boolean {
+        if (!accountRepository.deleteProfile(id)) return false
+        val left =
+            accountRepository.profiles
+                .first()
+                .all
+                .map { it.id }
+                .toSet()
+        plugins.keepProfiles(left)
+        profileAlerts.keepProfiles(left)
+        return true
     }
 }
