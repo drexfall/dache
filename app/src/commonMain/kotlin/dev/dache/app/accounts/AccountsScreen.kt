@@ -76,7 +76,7 @@ fun AccountsScreen(
     securityCard: (@Composable () -> Unit)? = null,
     /** Background checks, where the platform can run them. */
     backgroundCard: (@Composable () -> Unit)? = null,
-    /** Writes sent from Dache, newest first. */
+    /** Writes sent from dache, newest first. */
     writeLog: List<WriteLogEntry> = emptyList(),
     profiles: Profiles = Profiles(),
     onMove: (ConnectedAccount, profileId: String) -> Unit = { _, _ -> },

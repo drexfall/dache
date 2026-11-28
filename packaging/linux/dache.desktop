@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Dache
+Name=dache
 Comment=One dashboard for your hosting, DNS, CI, servers and uptime
 Exec=dache
 Icon=dache
