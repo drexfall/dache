@@ -5,6 +5,8 @@ import androidx.compose.ui.graphics.asComposeImageBitmap
 import dev.dache.core.model.IconFormat
 import org.jetbrains.compose.resources.decodeToImageBitmap
 import org.jetbrains.skia.Bitmap
+import java.nio.ByteBuffer
+import java.util.zip.CRC32
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -43,6 +45,36 @@ class IconFilesTest {
     fun somethingThatIsntAnImageIsRefused() {
         assertNull(iconFromUpload("not an image".encodeToByteArray()))
         assertNull(iconFromUpload(ByteArray(0)))
+    }
+
+    @Test
+    fun anImageThatWouldDecodeTooLargeIsRefusedBeforeDecoding() {
+        // A few dozen bytes whose header claims 100,000 pixels square: 40 GB once decoded.
+        assertNull(iconFromUpload(pngHeader(100_000, 100_000)))
+    }
+
+    /** A PNG with only its header and end: enough for a decoder to read the size it claims. */
+    private fun pngHeader(
+        width: Int,
+        height: Int,
+    ): ByteArray {
+        fun chunk(
+            type: String,
+            data: ByteArray,
+        ): ByteArray {
+            val body = type.encodeToByteArray() + data
+            val crc = CRC32().apply { update(body) }.value.toInt()
+            return ByteBuffer.allocate(4).putInt(data.size).array() + body + ByteBuffer.allocate(4).putInt(crc).array()
+        }
+        val header =
+            ByteBuffer
+                .allocate(13)
+                .putInt(width)
+                .putInt(height)
+                .put(byteArrayOf(8, 6, 0, 0, 0))
+                .array()
+        val signature = byteArrayOf(-119, 80, 78, 71, 13, 10, 26, 10)
+        return signature + chunk("IHDR", header) + chunk("IEND", ByteArray(0))
     }
 
     /** Random opaque pixels, which PNG can't compress. */

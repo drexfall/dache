@@ -129,12 +129,14 @@ private fun BoardName(
     board: Board,
     actions: BoardActions,
 ) {
-    var name by remember(board.name) { mutableStateOf(board.name) }
+    // The field keeps what's typed. Following the saved name would put back an older one while a save is under
+    // way, or the trimmed one, eating what was typed meanwhile.
+    var name by remember(board.id) { mutableStateOf(board.name) }
     OutlinedTextField(
         value = name,
         onValueChange = {
             name = it.take(Board.MAX_NAME_LENGTH)
-            if (name.isNotBlank()) actions.rename(name)
+            if (name.isNotBlank() && name.trim() != board.name) actions.rename(name)
         },
         label = { Text(stringResource(Res.string.board_name_label)) },
         leadingIcon = { BoardIconImage(board.icon) },
@@ -194,9 +196,14 @@ private fun WhatItShows(
     widget: Widget,
     change: (Widget) -> Unit,
 ) {
+    // What's typed, as typed: the widget keeps its title trimmed, which would eat a space before the next word.
+    var title by remember(widget.id) { mutableStateOf(widget.title) }
     OutlinedTextField(
-        value = widget.title,
-        onValueChange = { change(widget.copy(title = it)) },
+        value = title,
+        onValueChange = {
+            title = it.take(Widget.MAX_TITLE_LENGTH)
+            change(widget.copy(title = title))
+        },
         label = { Text(stringResource(Res.string.widget_field_title)) },
         placeholder = {
             Text(

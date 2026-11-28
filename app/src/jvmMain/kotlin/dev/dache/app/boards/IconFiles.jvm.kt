@@ -5,6 +5,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asSkiaBitmap
+import androidx.compose.ui.graphics.toComposeImageBitmap
+import org.jetbrains.skia.Codec
+import org.jetbrains.skia.Data
 import org.jetbrains.skia.EncodedImageFormat
 import org.jetbrains.skia.Image
 import java.awt.FileDialog
@@ -93,3 +96,21 @@ actual fun rememberJsonFileSaver(onSaved: (Boolean) -> Unit): (fileName: String,
 
 internal actual fun ImageBitmap.encodeToPng(): ByteArray? =
     Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes
+
+// Skia reads the size from the header without decoding, then decodes at full size: it has no reduced decode for
+// every format, and the desktop has the memory for anything under the pixel limit.
+@Suppress("TooGenericExceptionCaught", "SwallowedException")
+internal actual fun decodeImage(
+    bytes: ByteArray,
+    maxSide: Int,
+): ImageBitmap? =
+    try {
+        val codec = Codec.makeFromData(Data.makeFromBytes(bytes))
+        if (codec.width.toLong() * codec.height > MAX_DECODED_PIXELS) {
+            null
+        } else {
+            Image.makeFromEncoded(bytes).toComposeImageBitmap()
+        }
+    } catch (e: Exception) {
+        null
+    }

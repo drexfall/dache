@@ -85,6 +85,7 @@ sealed interface RegistryStatus {
  * [activeProfileId] names at the time. Installs from the registry are verified by [registry]; sideloads need the
  * opt-in.
  */
+@Suppress("TooManyFunctions")
 class PluginManager(
     private val store: PluginStore,
     private val catalog: ProviderCatalog,
@@ -102,6 +103,9 @@ class PluginManager(
     /** Which plugins the active profile has on, and which of their pages it shows and fetches. */
     val choices = PluginChoices(store, profileId)
 
+    /** The profile plugins [catalog] was last given; null before the first apply. */
+    private val applied = MutableStateFlow<ProfilePlugins?>(null)
+
     private val effective = MutableStateFlow(bundled.map { Plugin(it, PluginSource.BUNDLED) })
     private val status = MutableStateFlow<RegistryStatus>(RegistryStatus.Unchecked)
 
@@ -115,6 +119,25 @@ class PluginManager(
     /** Applies the stored plugins now and whenever they change. Until the first apply, [catalog] isn't ready. */
     fun start(scope: CoroutineScope) {
         scope.launch { profilePlugins.collect(::apply) }
+    }
+
+    /**
+     * Returns once [catalog] has the active profile's plugins and choices as stored now. A change is saved before
+     * the catalog hears of it, so a refresh right after one waits here, or it would fetch with the old choices.
+     */
+    suspend fun awaitApplied() {
+        combine(profilePlugins, applied) { stored, given -> stored == given }.first { it }
+    }
+
+    /** Forgets the plugins of every profile not in [profileIds], such as one that was deleted. */
+    suspend fun keepProfiles(profileIds: Set<String>) {
+        store.update { state ->
+            state.profiles
+                .filterKeys { it in profileIds }
+                .takeIf { it.size != state.profiles.size }
+                ?.let { state.copy(profiles = it) }
+                ?: state
+        }
     }
 
     private fun apply(profile: ProfilePlugins) {
@@ -134,6 +157,7 @@ class PluginManager(
                         }.toMap(),
             ),
         )
+        applied.value = profile
     }
 
     /** Fetches the signed index. A failure leaves installed plugins as they are. */

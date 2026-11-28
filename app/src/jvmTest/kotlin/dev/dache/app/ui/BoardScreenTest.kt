@@ -7,6 +7,8 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -202,6 +204,15 @@ class BoardScreenTest {
         rule.waitForIdle()
         assertEquals(listOf("s1"), harness.opened.map { it.nativeId })
 
+        // A mouse held down is someone reading the chart; only a finger opens the editor.
+        rule.onNodeWithText("Sites").performMouseInput {
+            press()
+            advanceEventTime(1_000)
+            release()
+        }
+        rule.waitForIdle()
+        assertEquals(emptyList<String?>(), harness.edits)
+
         rule.onNodeWithText("Sites").performTouchInput { longClick() }
         rule.waitForIdle()
         assertEquals(listOf<String?>("s"), harness.edits)
@@ -229,7 +240,15 @@ class BoardScreenTest {
         choose("Duplicate")
         assertEquals(listOf("s", "new"), harness.saved.orEmpty().map { it.id })
 
+        // Removing asks first: cancelling keeps the widget, confirming takes it off.
         choose("Remove widget")
+        rule.onNodeWithText("Remove Sites?").assertExists()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("s", "new"), harness.saved.orEmpty().map { it.id })
+        choose("Remove widget")
+        rule.onAllNodesWithText("Remove widget").onLast().performClick()
+        rule.waitForIdle()
         assertEquals(emptyList(), harness.saved)
 
         choose("Name and icon")

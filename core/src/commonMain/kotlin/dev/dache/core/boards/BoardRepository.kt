@@ -60,7 +60,8 @@ class FileBoardStore(
 
     override suspend fun save(board: Board) = files.write(board.id, Board.serializer(), board)
 
-    override suspend fun delete(id: String) = files.keepOnly(load().map { it.id }.filter { it != id })
+    // Only this board's file: one this version can't read (a newer version's, say) is still someone's board.
+    override suspend fun delete(id: String) = files.delete(id)
 }
 
 /**
@@ -79,12 +80,8 @@ class BoardRepository(
     private val newId: () -> String = ::randomBoardId,
     private val backgrounds: BackgroundStore = BackgroundStore.InMemory(),
 ) {
-    private val all =
-        MutableStateFlow(
-            store.load().map {
-                it.copy(widgets = it.widgets.map(Widget::normalized))
-            },
-        )
+    // Made valid as they load, so a file edited by hand, or from a newer version, can always be drawn.
+    private val all = MutableStateFlow(store.load().map { it.withWidgets(it.widgets) })
     private val lock = Mutex()
 
     val boards: StateFlow<List<Board>?> =

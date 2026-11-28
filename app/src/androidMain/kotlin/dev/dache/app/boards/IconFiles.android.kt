@@ -1,6 +1,7 @@
 package dev.dache.app.boards
 
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -8,6 +9,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import dev.dache.app.plugins.readNBytesCompat
 import java.io.ByteArrayOutputStream
@@ -99,4 +101,32 @@ private const val PNG_QUALITY = 100
 internal actual fun ImageBitmap.encodeToPng(): ByteArray? {
     val out = ByteArrayOutputStream()
     return if (asAndroidBitmap().compress(Bitmap.CompressFormat.PNG, PNG_QUALITY, out)) out.toByteArray() else null
+}
+
+// Reads the size first, then decodes every n-th pixel, so a phone photo never needs its full size in memory.
+@Suppress("TooGenericExceptionCaught", "SwallowedException")
+internal actual fun decodeImage(
+    bytes: ByteArray,
+    maxSide: Int,
+): ImageBitmap? =
+    try {
+        val options = sampledOptions(bytes, maxSide)
+        options?.let { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }?.asImageBitmap()
+    } catch (e: Exception) {
+        null
+    }
+
+/** Options that decode [bytes] at the coarsest sample still [maxSide] wide; null if it isn't an image or too big. */
+private fun sampledOptions(
+    bytes: ByteArray,
+    maxSide: Int,
+): BitmapFactory.Options? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    val (width, height) = bounds.outWidth to bounds.outHeight
+    if (width <= 0 || height <= 0) return null
+    var sample = 1
+    while (maxOf(width, height) / (sample * 2) >= maxSide) sample *= 2
+    val decodedPixels = (width.toLong() / sample) * (height.toLong() / sample)
+    return BitmapFactory.Options().apply { inSampleSize = sample }.takeIf { decodedPixels <= MAX_DECODED_PIXELS }
 }

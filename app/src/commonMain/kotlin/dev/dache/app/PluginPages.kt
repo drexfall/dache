@@ -70,12 +70,14 @@ private fun PluginSettingsPage(
         onSetOn = { on ->
             container.scope.launch {
                 choices.setOn(pluginId, on)
+                container.plugins.awaitApplied()
                 container.refreshInBackground()
             }
         },
         onSetPageShown = { page, shown ->
             container.scope.launch {
                 choices.setPageShown(pluginId, page, shown)
+                container.plugins.awaitApplied()
                 container.refreshInBackground()
             }
         },

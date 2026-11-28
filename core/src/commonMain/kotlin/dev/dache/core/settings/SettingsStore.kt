@@ -39,6 +39,7 @@ interface SettingsStore {
     suspend fun setIntegrityWarning(settings: IntegrityWarningSettings)
 }
 
+@Suppress("TooManyFunctions")
 class DataStoreSettingsStore(
     private val dataStore: DataStore<Preferences>,
 ) : SettingsStore,
@@ -101,6 +102,13 @@ class DataStoreSettingsStore(
         dataStore.edit { prefs ->
             prefs[ALERTS_BY_PROFILE] =
                 alertJson.encodeToString(alertsSerializer, alertsByProfile(prefs) + (profileId to settings))
+        }
+    }
+
+    override suspend fun keepProfiles(profileIds: Set<String>) {
+        dataStore.edit { prefs ->
+            val kept = alertsByProfile(prefs).filterKeys { it in profileIds }
+            prefs[ALERTS_BY_PROFILE] = alertJson.encodeToString(alertsSerializer, kept)
         }
     }
 
