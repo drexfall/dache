@@ -30,6 +30,12 @@ interface BoardStore {
 
     suspend fun delete(id: String)
 
+    /**
+     * The text of every stored board this version can't read, such as one a newer version saved: what it refers to,
+     * a background image say, is still in use.
+     */
+    fun unreadable(): List<String> = emptyList()
+
     /** Keeps boards in memory only: for tests and previews. */
     class InMemory(
         initial: List<Board> = emptyList(),
@@ -62,6 +68,8 @@ class FileBoardStore(
 
     // Only this board's file: one this version can't read (a newer version's, say) is still someone's board.
     override suspend fun delete(id: String) = files.delete(id)
+
+    override fun unreadable(): List<String> = files.unreadable(Board.serializer())
 }
 
 /**
@@ -149,23 +157,43 @@ class BoardRepository(
     suspend fun update(
         id: String,
         change: (Board) -> Board,
-    ) = lock.withLock {
-        val board = all.value.firstOrNull { it.id == id } ?: return@withLock
-        val changed = change(board).copy(id = board.id, profileId = board.profileId)
-        all.update { boards -> boards.map { if (it.id == id) changed else it } }
-        store.save(changed)
-        if (changed.background?.image != board.background?.image) backgrounds.keepShownBy(all.value)
-    }
+    ) = lock.withLock { updateLocked(id, change) }
 
-    /** Keeps [bytes] and shows them behind board [id], in place of its image or preset; its blur and cards stay. */
+    /**
+     * Keeps [bytes] and shows them behind board [id], in place of its image or preset; its blur and cards stay.
+     * Kept and shown under one lock, so no other change can clear the image before the board shows it.
+     */
     suspend fun setBackgroundImage(
         id: String,
         bytes: ByteArray,
-    ) {
+    ) = lock.withLock {
         val image = backgrounds.save(bytes)
-        update(id) { it.copy(background = (it.background ?: BoardBackground()).copy(image = image, preset = null)) }
-        // Saved before the board was, so an image no board took (the board went meanwhile) is cleared here.
-        lock.withLock { backgrounds.keepShownBy(all.value) }
+        updateLocked(
+            id,
+        ) { it.copy(background = (it.background ?: BoardBackground()).copy(image = image, preset = null)) }
+        // An image no board took (the board went meanwhile) is cleared here.
+        keepShownLocked()
+    }
+
+    private suspend fun updateLocked(
+        id: String,
+        change: (Board) -> Board,
+    ) {
+        val board = all.value.firstOrNull { it.id == id } ?: return
+        val changed = change(board).copy(id = board.id, profileId = board.profileId)
+        all.update { boards -> boards.map { if (it.id == id) changed else it } }
+        store.save(changed)
+        if (changed.background?.image != board.background?.image) keepShownLocked()
+    }
+
+    /**
+     * Deletes every background image no board shows: neither one loaded here, nor one stored that this version
+     * can't read, whose image ids are found in its text.
+     */
+    private suspend fun keepShownLocked() {
+        val shown = all.value.mapNotNull { it.background?.image }
+        val unread = store.unreadable().flatMap { text -> IMAGE_ID.findAll(text).map { it.value } }
+        backgrounds.keepOnly((shown + unread).toSet())
     }
 
     /** Deletes board [id] unless it's its profile's last; returns whether it was deleted. */
@@ -188,12 +216,15 @@ class BoardRepository(
     private suspend fun removeLocked(id: String) {
         all.update { boards -> boards.filterNot { it.id == id } }
         store.delete(id)
-        backgrounds.keepShownBy(all.value)
+        keepShownLocked()
     }
 
     companion object {
         /** The default board's name where no localized one is given, e.g. in tests. */
         const val DEFAULT_NAME = "Overview"
+
+        /** What a background image's id looks like: a UUID, as [BackgroundStore] makes them. */
+        private val IMAGE_ID = Regex("[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}")
     }
 }
 
@@ -201,7 +232,3 @@ private fun String.cleanName(): String = trim().take(Board.MAX_NAME_LENGTH)
 
 @OptIn(ExperimentalUuidApi::class)
 private fun randomBoardId(): String = Uuid.random().toString()
-
-/** Deletes every image none of [boards] shows. */
-private suspend fun BackgroundStore.keepShownBy(boards: List<Board>) =
-    keepOnly(boards.mapNotNull { it.background?.image }.toSet())

@@ -60,6 +60,23 @@ class BoardRepositoryTest {
         }
 
     @Test
+    fun anImageABoardThisVersionCantReadShowsIsKept() =
+        testScope.runTest {
+            val boards = repository()
+            val ops = boards.create("Ops")
+            val kept = backgrounds.save(byteArrayOf(9))
+            fileSystem.write("/data/boards/from-a-newer-version.json".toPath()) {
+                writeUtf8("""{"id":"x","name":"X","profileId":"default","background":{"image":"$kept"},""")
+                writeUtf8(""""widgets":[{"id":"w","datapoint":"SOMETHING_NEW"}]}""")
+            }
+
+            boards.setBackgroundImage(ops.id, byteArrayOf(1))
+            boards.update(ops.id) { it.copy(background = null) }
+
+            assertContentEquals(byteArrayOf(9), backgrounds.load(kept), "still shown by a board read elsewhere")
+        }
+
+    @Test
     fun anImportedBoardKeepsOnlyABackgroundItCanShow() =
         testScope.runTest {
             val boards = repository()
