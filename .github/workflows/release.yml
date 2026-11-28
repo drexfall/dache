@@ -5,13 +5,15 @@ on:
     tags: ["v*"]
 
 permissions:
-  contents: write
+  contents: read
 
 # The release starts as a draft and is published only once the AppImage, the APK, the MSI and SHA256SUMS are all
 # attached. A failed build leaves an unpublished draft to fix or delete, never a public release with files missing.
 jobs:
   draft:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - name: Create the draft release
         env:
@@ -23,8 +25,12 @@ jobs:
   appimage:
     needs: draft
     runs-on: ubuntu-22.04
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -42,8 +48,12 @@ jobs:
   apk:
     needs: draft
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -72,8 +82,12 @@ jobs:
   msi:
     needs: draft
     runs-on: windows-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
@@ -94,6 +108,8 @@ jobs:
     needs: [appimage, apk, msi]
     runs-on: ubuntu-latest
     environment: release
+    permissions:
+      contents: write
     steps:
       - name: Add SHA256SUMS and publish
         env:
