@@ -24,6 +24,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalDensity
@@ -33,6 +34,7 @@ import dev.dache.app.navigation.LocalAppNavigator
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.action_cancel
 import dev.dache.app.resources.action_connect_account
+import dev.dache.app.resources.action_ok
 import dev.dache.app.resources.board_customize
 import dev.dache.app.resources.board_customize_title
 import dev.dache.app.resources.board_delete
@@ -42,6 +44,8 @@ import dev.dache.app.resources.board_edit
 import dev.dache.app.resources.board_edit_hint
 import dev.dache.app.resources.board_empty_body
 import dev.dache.app.resources.board_empty_title
+import dev.dache.app.resources.board_import_failed_body
+import dev.dache.app.resources.board_import_failed_title
 import dev.dache.app.resources.board_more
 import dev.dache.app.resources.board_name_label
 import dev.dache.app.resources.board_open_editor
@@ -59,7 +63,9 @@ import dev.dache.app.ui.layout.FormFactor
 import dev.dache.app.ui.layout.LocalFormFactor
 import dev.dache.app.ui.layout.PageScaffold
 import dev.dache.core.boards.Board
+import dev.dache.core.boards.BoardExport
 import dev.dache.core.boards.BoardIcon
+import dev.dache.core.boards.Orientation
 import dev.dache.core.boards.Widget
 import dev.dache.core.boards.WidgetData
 import dev.dache.core.dashboard.DashboardState
@@ -74,14 +80,17 @@ interface BoardActions {
 
     fun delete()
 
-    /** Saves the board's widgets in this order, each made valid. */
-    fun saveWidgets(widgets: List<Widget>)
+    /** Saves the board's widgets, each made valid, and where they sit either way up. */
+    fun saveWidgets(
+        widgets: List<Widget>,
+        layouts: Map<Orientation, Layout>,
+    )
 
     fun newWidgetId(): String
 }
 
 /**
- * A board: its widgets, live, on a grid of up to four columns (fewer on narrow screens), under any provider
+ * A board: its widgets, live, laid out for the way the screen is turned, under any provider
  * incidents and failed refreshes. The edit button, or a long press on a widget, opens the editor through [onEdit]
  * with that widget selected. With no accounts connected it asks for one through [onConnectAccount] instead.
  * [canDelete] is false for the profile's last board, which has to stay.
@@ -141,15 +150,11 @@ fun BoardScreen(
             if (LocalFormFactor.current == FormFactor.COMPACT) {
                 Text(stringResource(Res.string.board_edit_hint), style = MaterialTheme.typography.bodySmall)
             }
+            val orientation = currentOrientation()
+            val layout = remember(board, orientation) { board.layout(orientation) }
             BoxWithConstraints {
-                val columns =
-                    when {
-                        maxWidth < TWO_COLUMNS_FROM -> 1
-                        maxWidth < FOUR_COLUMNS_FROM -> 2
-                        else -> Widget.MAX_SPAN
-                    }
-                val metrics = GridMetrics.of(maxWidth, columns, LocalDensity.current)
-                WidgetGrid(board.widgets, metrics) { widget, _ ->
+                val metrics = GridMetrics.of(maxWidth, LocalDensity.current)
+                WidgetGrid(board.widgets, layout, metrics) { widget, _ ->
                     val value = remember(widget, state, now) { WidgetData.evaluate(widget, state, now) }
                     val menu = boardWidgetMenu(widget, board, actions, onEdit, onCustomize = { customizing = true })
                     ContextMenuArea(menu) { menuActions ->
@@ -266,8 +271,39 @@ private fun DeleteDialog(
     )
 }
 
-private val TWO_COLUMNS_FROM = 560.dp
-private val FOUR_COLUMNS_FROM = 1000.dp
+/**
+ * Returns a function that asks for a board file and adds it to the active profile as a new board, then hands that
+ * to [onImported]. A file that isn't a board, or can't be read, gets a dialog saying so.
+ */
+@Composable
+fun rememberBoardImport(
+    viewModel: BoardsViewModel,
+    onImported: (Board) -> Unit,
+): () -> Unit {
+    var failed by remember { mutableStateOf(false) }
+    val callback = rememberUpdatedState(onImported)
+    val open =
+        rememberJsonFileOpener(BoardExport.MAX_FILE_BYTES) { text ->
+            if (text == null) {
+                failed = true
+            } else {
+                viewModel.import(text) { board -> if (board == null) failed = true else callback.value(board) }
+            }
+        }
+    if (failed) ImportFailedDialog(onDismiss = { failed = false })
+    return open
+}
+
+/** Says a file picked to import wasn't a board, or couldn't be read. */
+@Composable
+private fun ImportFailedDialog(onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.board_import_failed_title)) },
+        text = { Text(stringResource(Res.string.board_import_failed_body)) },
+        confirmButton = { DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_ok)) } },
+    )
+}
 
 /** [board]'s page, or nothing while it's gone (deleted, or another profile's) and the stack catches up. */
 @Composable

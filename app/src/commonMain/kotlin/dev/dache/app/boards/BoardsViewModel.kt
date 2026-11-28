@@ -5,8 +5,10 @@ import androidx.lifecycle.viewModelScope
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.board_default_name
 import dev.dache.core.boards.Board
+import dev.dache.core.boards.BoardExport
 import dev.dache.core.boards.BoardIcon
 import dev.dache.core.boards.BoardRepository
+import dev.dache.core.boards.Orientation
 import dev.dache.core.boards.Widget
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.launch
@@ -31,6 +33,22 @@ class BoardsViewModel(
         }
     }
 
+    /**
+     * Adds the board in [text], a file [BoardExport] wrote, to the active profile as a new board, and hands it to
+     * [onDone]; null when the text isn't a board.
+     */
+    fun import(
+        text: String,
+        onDone: (Board?) -> Unit,
+    ) {
+        val board = BoardExport.decode(text)
+        if (board == null) {
+            onDone(null)
+            return
+        }
+        viewModelScope.launch { onDone(repository.import(board)) }
+    }
+
     fun rename(
         id: String,
         name: String,
@@ -51,11 +69,12 @@ class BoardsViewModel(
         viewModelScope.launch { if (repository.delete(id)) onDeleted() }
     }
 
-    /** Saves [widgets] as board [boardId]'s, in this order; the editor calls this after every change. */
+    /** Saves [widgets] as board [boardId]'s, placed by [layouts]; the editor calls this after every change. */
     fun saveWidgets(
         boardId: String,
         widgets: List<Widget>,
-    ) = change(boardId) { it.withWidgets(widgets) }
+        layouts: Map<Orientation, Layout>,
+    ) = change(boardId) { it.withWidgets(widgets, layouts) }
 
     fun newWidgetId(): String = repository.newWidgetId()
 
@@ -71,7 +90,10 @@ class BoardsViewModel(
 
             override fun delete() = this@BoardsViewModel.delete(boardId, onDeleted)
 
-            override fun saveWidgets(widgets: List<Widget>) = this@BoardsViewModel.saveWidgets(boardId, widgets)
+            override fun saveWidgets(
+                widgets: List<Widget>,
+                layouts: Map<Orientation, Layout>,
+            ) = this@BoardsViewModel.saveWidgets(boardId, widgets, layouts)
 
             override fun newWidgetId(): String = this@BoardsViewModel.newWidgetId()
         }

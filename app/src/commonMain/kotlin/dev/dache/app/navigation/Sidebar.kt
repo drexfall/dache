@@ -29,6 +29,7 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import dev.dache.app.boards.BoardIconImage
+import dev.dache.app.boards.UploadIcon
 import dev.dache.app.profiles.ProfileActions
 import dev.dache.app.profiles.ProfileSwitcher
 import dev.dache.app.resources.Res
@@ -39,6 +40,7 @@ import dev.dache.app.resources.context_open
 import dev.dache.app.resources.nav_accounts_header
 import dev.dache.app.resources.nav_add_account
 import dev.dache.app.resources.nav_boards_header
+import dev.dache.app.resources.nav_import_board
 import dev.dache.app.resources.nav_manage_accounts
 import dev.dache.app.resources.nav_new_board
 import dev.dache.app.resources.nav_no_accounts
@@ -77,6 +79,7 @@ fun Sidebar(
     profileActions: ProfileActions = ProfileActions.None,
     boards: List<Board> = emptyList(),
     onNewBoard: (() -> Unit)? = null,
+    onImportBoard: (() -> Unit)? = null,
 ) {
     Column(
         modifier.fillMaxHeight().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 16.dp),
@@ -92,7 +95,7 @@ fun Sidebar(
             actions = profileActions,
             modifier = Modifier.padding(bottom = 12.dp),
         )
-        BoardItems(boards, current, onSelect, onNewBoard, state.summary.problemCount)
+        BoardItems(boards, current, onSelect, onNewBoard, onImportBoard, state.summary.problemCount)
 
         Text(
             stringResource(Res.string.nav_accounts_header),
@@ -174,13 +177,14 @@ fun Sidebar(
     }
 }
 
-/** The active profile's boards, home first, then a way to make another. */
+/** The active profile's boards, home first, then ways to make another: from scratch, or from a board file. */
 @Composable
 private fun BoardItems(
     boards: List<Board>,
     current: Destination,
     onSelect: (Destination) -> Unit,
     onNewBoard: (() -> Unit)?,
+    onImportBoard: (() -> Unit)?,
     totalProblems: Int,
 ) {
     Text(
@@ -211,6 +215,14 @@ private fun BoardItems(
             icon = { Icon(Icons.Filled.Add, contentDescription = null) },
             selected = false,
             onClick = onNewBoard,
+        )
+    }
+    if (onImportBoard != null) {
+        NavigationDrawerItem(
+            label = { Text(stringResource(Res.string.nav_import_board)) },
+            icon = { Icon(UploadIcon, contentDescription = null) },
+            selected = false,
+            onClick = onImportBoard,
         )
     }
 }

@@ -6,83 +6,145 @@ import kotlin.test.assertEquals
 import kotlin.test.assertNull
 
 class BoardGridTest {
-    private fun widget(
-        id: String,
-        span: Int = 1,
-        height: Int = 1,
-    ) = Widget(id, Datapoint.DEPLOYS, WidgetChart.STAT, span = span, height = height)
+    private fun stat(id: String) = Widget(id, Datapoint.DEPLOYS, WidgetChart.STAT)
 
     @Test
-    fun widgetsFillRowsInReadingOrder() {
-        val placements = BoardGrid.place(listOf(widget("a", span = 2), widget("b"), widget("c"), widget("d")), 4)
+    fun aWidgetPutOnAnEmptySpotStaysThereGapsAndAll() {
+        val layout = BoardGrid.put(emptyMap(), "a", Placement(6, 4, 3, 2))
 
-        assertEquals(
-            listOf(Placement(0, 0, 2, 1), Placement(2, 0, 1, 1), Placement(3, 0, 1, 1), Placement(0, 1, 1, 1)),
-            placements,
-        )
-        assertEquals(2, BoardGrid.rows(placements))
+        assertEquals(Placement(6, 4, 3, 2), layout.getValue("a"), "nothing pulls it up or left")
     }
 
     @Test
-    fun aShortWidgetFillsTheGapBesideATallOne() {
-        val placements =
-            BoardGrid.place(
-                listOf(
-                    widget("tall", span = 2, height = 2),
-                    widget("wide", span = 2),
-                    widget("small"),
-                    widget("small2"),
-                ),
-                4,
+    fun aWidgetPutOverOthersPushesThemDownAndThoseUnderThemAlong() {
+        val layout =
+            mapOf(
+                "a" to Placement(0, 0, 6, 2),
+                "b" to Placement(0, 2, 6, 2),
+                "c" to Placement(6, 0, 6, 2),
             )
 
-        assertEquals(Placement(0, 0, 2, 2), placements[0])
-        assertEquals(Placement(2, 0, 2, 1), placements[1])
-        assertEquals(Placement(2, 1, 1, 1), placements[2], "under the wide one, beside the tall one")
-        assertEquals(Placement(3, 1, 1, 1), placements[3])
+        val moved = BoardGrid.put(layout, "new", Placement(0, 0, 4, 3))
+
+        assertEquals(Placement(0, 0, 4, 3), moved.getValue("new"))
+        assertEquals(Placement(0, 3, 6, 2), moved.getValue("a"), "pushed just below the new one")
+        assertEquals(Placement(0, 5, 6, 2), moved.getValue("b"), "pushed along by a")
+        assertEquals(Placement(6, 0, 6, 2), moved.getValue("c"), "out of the way: stays")
     }
 
     @Test
-    fun aWidgetTooWideForTheGridIsNarrowed() {
-        val placements = BoardGrid.place(listOf(widget("a", span = 4), widget("b", span = 2)), 2)
+    fun movingAWidgetAwayLeavesTheOthersWhereTheyWere() {
+        val layout = mapOf("a" to Placement(0, 0, 3, 2), "b" to Placement(3, 0, 3, 2))
 
-        assertEquals(listOf(Placement(0, 0, 2, 1), Placement(0, 1, 2, 1)), placements)
-        assertEquals(listOf(0, 1), BoardGrid.place(listOf(widget("a", span = 3), widget("b")), 1).map { it.row })
+        val moved = BoardGrid.put(layout, "a", Placement(0, 6, 3, 2))
+
+        assertEquals(Placement(3, 0, 3, 2), moved.getValue("b"))
+        assertEquals(Placement(0, 6, 3, 2), moved.getValue("a"))
     }
 
     @Test
-    fun hitsAndDropsFollowTheLayout() {
-        val placements = BoardGrid.place(listOf(widget("a", span = 2, height = 2), widget("b"), widget("c")), 4)
-
-        assertEquals(0, BoardGrid.hit(placements, 1, 1), "inside the tall widget's second row")
-        assertEquals(2, BoardGrid.hit(placements, 3, 0))
-        assertNull(BoardGrid.hit(placements, 2, 1))
-        assertEquals(3, BoardGrid.insertionIndex(placements, 2, 1), "in the gap: after everything above it")
-        assertEquals(1, BoardGrid.insertionIndex(placements, 2, 0), "between a and c on the first row")
-        assertEquals(0, BoardGrid.insertionIndex(emptyList(), 3, 5))
+    fun placementsAreKeptInsideTheGrid() {
+        assertEquals(Placement(9, 0, 3, 2), Placement(11, -3, 3, 1).normalized())
+        assertEquals(
+            Placement(0, 0, BoardGrid.COLUMNS, BoardGrid.MAX_HEIGHT),
+            Placement(4, 0, 40, 99).normalized(),
+        )
+        assertEquals(BoardGrid.MIN_SPAN, Placement(0, 0, 0, 2).normalized().span)
     }
 
     @Test
-    fun heightDefaultsToTheChartsUntilChosen() {
-        assertEquals(1, Widget("w", Datapoint.DEPLOYS, WidgetChart.STAT).effectiveHeight)
-        assertEquals(2, Widget("w", Datapoint.DEPLOYS, WidgetChart.BARS).effectiveHeight)
-        assertEquals(3, Widget("w", Datapoint.SITES, WidgetChart.LIST).effectiveHeight)
-        assertEquals(5, Widget("w", Datapoint.SITES, WidgetChart.LIST, height = 5).effectiveHeight)
-        assertEquals(Widget.MAX_HEIGHT, Widget("w", Datapoint.SITES, height = 40).normalized().height)
-        assertEquals(1, Widget("w", Datapoint.SITES, height = 0).normalized().height)
+    fun theFirstFreeSpotFillsAGapBesideATallWidget() {
+        val taken = listOf(Placement(0, 0, 6, 4), Placement(6, 0, 6, 2))
+
+        assertEquals(Placement(6, 2, 3, 2), BoardGrid.firstFree(taken, 3, 2))
+        assertEquals(Placement(0, 4, 12, 2), BoardGrid.firstFree(taken, 12, 2))
     }
 
     @Test
-    fun boardsSavedBeforeHeightsStillLoad() {
+    fun overlappingSavedPlacementsAreMovedDownAndMissingOnesGetAFreeSpot() {
+        val board =
+            Board(
+                "b",
+                "Ops",
+                "default",
+                widgets = listOf(stat("a"), stat("b"), stat("c")),
+                layouts =
+                    mapOf(
+                        Orientation.LANDSCAPE to
+                            mapOf("a" to Placement(0, 0, 6, 2), "b" to Placement(3, 1, 6, 2)),
+                    ),
+            )
+
+        val layout = board.layout(Orientation.LANDSCAPE)
+
+        assertEquals(Placement(0, 0, 6, 2), layout.getValue("a"))
+        assertEquals(Placement(3, 2, 6, 2), layout.getValue("b"), "moved below a")
+        assertEquals(Placement(6, 0, 3, 2), layout.getValue("c"), "a stat's default size, first free spot")
+    }
+
+    @Test
+    fun portraitStartsFromLandscapeTwiceAsWide() {
+        val board =
+            Board(
+                "b",
+                "Ops",
+                "default",
+                widgets = listOf(stat("a"), stat("b"), stat("c")),
+                layouts =
+                    mapOf(
+                        Orientation.LANDSCAPE to
+                            mapOf(
+                                "c" to Placement(0, 0, 6, 4),
+                                "a" to Placement(6, 0, 3, 2),
+                                "b" to Placement(9, 0, 3, 2),
+                            ),
+                    ),
+            )
+
+        val portrait = board.layout(Orientation.PORTRAIT)
+
+        assertEquals(Placement(0, 0, 12, 4), portrait.getValue("c"))
+        assertEquals(Placement(0, 4, 6, 2), portrait.getValue("a"))
+        assertEquals(Placement(6, 4, 6, 2), portrait.getValue("b"))
+    }
+
+    @Test
+    fun eachOrientationKeepsItsOwnLayout() {
+        val landscape = mapOf("a" to Placement(0, 0, 3, 2))
+        val portrait = mapOf("a" to Placement(6, 8, 6, 4))
+        val board =
+            Board(
+                "b",
+                "Ops",
+                "default",
+                widgets = listOf(stat("a")),
+                layouts = mapOf(Orientation.LANDSCAPE to landscape, Orientation.PORTRAIT to portrait),
+            )
+
+        assertEquals(landscape, board.layout(Orientation.LANDSCAPE))
+        assertEquals(portrait, board.layout(Orientation.PORTRAIT))
+    }
+
+    @Test
+    fun boardsWithoutALayoutStillLoad() {
         val json = Json { ignoreUnknownKeys = true }
         val board =
             json.decodeFromString<Board>(
                 """{"id":"b","name":"Ops","profileId":"default","widgets":[{"id":"w","datapoint":"SITES","span":2}]}""",
             )
 
-        val widget = board.widgets.single()
-        assertNull(widget.height)
-        assertEquals(WidgetChart.STAT, widget.chart)
-        assertEquals(widget, json.decodeFromString<Board>(json.encodeToString(board)).widgets.single())
+        assertEquals(WidgetChart.STAT, board.widgets.single().chart)
+        assertEquals(Placement(0, 0, 3, 2), board.layout(Orientation.LANDSCAPE).getValue("w"))
+        assertEquals(Placement(0, 0, 6, 2), board.layout(Orientation.PORTRAIT).getValue("w"))
+        assertEquals(board, json.decodeFromString<Board>(json.encodeToString(board)))
+    }
+
+    @Test
+    fun hitFindsTheWidgetCoveringACell() {
+        val layout = mapOf("a" to Placement(0, 0, 6, 4), "b" to Placement(6, 0, 3, 2))
+
+        assertEquals("a", BoardGrid.hit(layout, 5, 3))
+        assertEquals("b", BoardGrid.hit(layout, 8, 1))
+        assertNull(BoardGrid.hit(layout, 9, 0))
     }
 }
