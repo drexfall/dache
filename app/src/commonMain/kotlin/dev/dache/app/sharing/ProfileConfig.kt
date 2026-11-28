@@ -3,6 +3,8 @@ package dev.dache.app.sharing
 import dev.dache.core.alerts.AlertSettings
 import dev.dache.core.boards.BoardBackground
 import dev.dache.core.boards.BoardIcon
+import dev.dache.core.boards.Orientation
+import dev.dache.core.boards.Placement
 import dev.dache.core.boards.Widget
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -35,11 +37,15 @@ data class ProfileConfig(
     }
 }
 
-/** A board without its ids, which the receiving device makes its own; [backgroundImage] is base64. */
+/**
+ * A board without its ids, which the receiving device makes its own; [backgroundImage] is base64. [layouts] are
+ * the placements the board saved, by widget id; the other device places the rest just as this one does.
+ */
 @Serializable
 data class SharedBoard(
     val name: String,
     val widgets: List<Widget> = emptyList(),
+    val layouts: Map<Orientation, Map<String, Placement>> = emptyMap(),
     val icon: BoardIcon? = null,
     val background: BoardBackground? = null,
     val backgroundImage: String? = null,

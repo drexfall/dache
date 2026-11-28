@@ -11,6 +11,9 @@ import dev.dache.app.sharing.uniqueName
 import dev.dache.app.ui.testContainer
 import dev.dache.core.alerts.AlertSettings
 import dev.dache.core.boards.BoardBackground
+import dev.dache.core.boards.BoardGrid
+import dev.dache.core.boards.Orientation
+import dev.dache.core.boards.Placement
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.Profile
 import dev.dache.core.model.ProviderId
@@ -30,6 +33,8 @@ class ConfigSharingTest {
                 val container = testContainer(listOf(ConnectedAccount("acc-1", ProviderId.NETLIFY, "acme")))
                 val boards = container.boardRepository
                 val home = boards.boards.first { it != null }!!.first()
+                val moved = home.widgets.first().id
+                val spot = Placement(column = 6, row = 20, span = 6, height = 4)
                 boards.update(
                     home.id,
                 ) {
@@ -37,6 +42,10 @@ class ConfigSharingTest {
                         name = "Ops",
                         background = BoardBackground(preset = "ocean"),
                         widgets = it.widgets.map { widget -> widget.copy(opacity = 0.5f, frosted = true) },
+                        layouts =
+                            mapOf(
+                                Orientation.LANDSCAPE to BoardGrid.put(it.layout(Orientation.LANDSCAPE), moved, spot),
+                            ),
                     )
                 }
                 container.plugins.choices.setPageShown("netlify", "dns", false)
@@ -64,6 +73,7 @@ class ConfigSharingTest {
                     "widgets keep their frost",
                 )
                 assertEquals(home.widgets.map { it.datapoint }, imported.single().widgets.map { it.datapoint })
+                assertEquals(spot, imported.single().layout(Orientation.LANDSCAPE)[moved], "widgets stay where put")
                 assertEquals(
                     mapOf("netlify" to setOf("dns")),
                     container.plugins.choices.hiddenPages

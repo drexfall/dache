@@ -78,6 +78,7 @@ class ConfigSharing(
                     SharedBoard(
                         name = board.name,
                         widgets = board.widgets,
+                        layouts = board.layouts,
                         icon = board.icon,
                         background = board.background,
                         backgroundImage =
@@ -231,8 +232,7 @@ class ConfigSharing(
     private suspend fun addBoard(board: SharedBoard): String {
         val made = boards.create(board.name)
         boards.update(made.id) {
-            it.copy(
-                widgets = board.widgets,
+            it.withWidgets(board.widgets, board.layouts).copy(
                 icon = board.icon,
                 background = board.background?.copy(image = null),
             )

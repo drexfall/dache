@@ -6,6 +6,8 @@ import dev.dache.app.sharing.SharedAccount
 import dev.dache.app.sharing.SharedBoard
 import dev.dache.core.boards.BoardBackground
 import dev.dache.core.boards.Datapoint
+import dev.dache.core.boards.Orientation
+import dev.dache.core.boards.Placement
 import dev.dache.core.boards.Widget
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -20,6 +22,7 @@ class ProfileConfigCodecTest {
                     SharedBoard(
                         "Ops",
                         listOf(Widget("w1", Datapoint.DEPLOYS, opacity = 0.5f, frosted = true)),
+                        layouts = mapOf(Orientation.PORTRAIT to mapOf("w1" to Placement(0, 2, 12, 4))),
                         background = BoardBackground(image = "img"),
                         backgroundImage = "AAEC",
                     ),
