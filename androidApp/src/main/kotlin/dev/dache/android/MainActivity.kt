@@ -73,6 +73,19 @@ class MainActivity : FragmentActivity() {
         if (savedInstanceState == null) handleLink(intent)
     }
 
+    // Every answer from another app's screen comes through here, a pick or a cancel, whichever API asked for it,
+    // just after the app comes back: it tells the app lock the trip was an errand.
+    @Deprecated("Overridden only to see results arrive; the activity result API still handles them.")
+    @Suppress("OVERRIDE_DEPRECATION")
+    override fun onActivityResult(
+        requestCode: Int,
+        resultCode: Int,
+        data: Intent?,
+    ) {
+        super.onActivityResult(requestCode, resultCode, data)
+        container.appLock.onErrandAnswered()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
