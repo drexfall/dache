@@ -70,6 +70,7 @@ class FileBoardStore(
  * deleted goes with it. Every change is saved at once. Background images live in [backgrounds]; one no board shows
  * any more is deleted.
  */
+@Suppress("TooManyFunctions")
 class BoardRepository(
     private val store: BoardStore,
     private val profiles: Flow<Profiles>,
@@ -114,6 +115,32 @@ class BoardRepository(
         val board = Board(newId(), name.cleanName(), profiles.first().active.id)
         lock.withLock { saveLocked(board) }
         return board
+    }
+
+    /**
+     * [board], read from a file, as a new board in the active profile. It and its widgets get new ids, so the same
+     * file imported twice gives two boards that don't share any; placements follow their widgets, and an icon image
+     * that doesn't read as one is dropped. A preset background comes along; an uploaded one only when its image
+     * is on this device, since the file carries just its id.
+     */
+    suspend fun import(board: Board): Board {
+        val widgets = board.widgets.distinctBy { it.id }
+        val ids = widgets.associate { it.id to newId() }
+        val imported =
+            Board(
+                id = newId(),
+                name = board.name.cleanName().ifEmpty { DEFAULT_NAME },
+                profileId = profiles.first().active.id,
+                icon = board.icon?.takeIf { it.image == null || it.uploaded != null },
+                background = board.background?.takeIf { it.image == null || backgrounds.load(it.image) != null },
+            ).withWidgets(
+                widgets.map { it.copy(id = ids.getValue(it.id)) },
+                board.layouts.mapValues { (_, layout) ->
+                    layout.entries.mapNotNull { (id, placement) -> ids[id]?.let { it to placement } }.toMap()
+                },
+            )
+        lock.withLock { saveLocked(imported) }
+        return imported
     }
 
     suspend fun rename(
@@ -173,10 +200,10 @@ class BoardRepository(
     }
 }
 
+private fun String.cleanName(): String = trim().take(Board.MAX_NAME_LENGTH)
+
 @OptIn(ExperimentalUuidApi::class)
 private fun randomBoardId(): String = Uuid.random().toString()
-
-private fun String.cleanName(): String = trim().take(Board.MAX_NAME_LENGTH)
 
 /** Deletes every image none of [boards] shows. */
 private suspend fun BackgroundStore.keepShownBy(boards: List<Board>) =

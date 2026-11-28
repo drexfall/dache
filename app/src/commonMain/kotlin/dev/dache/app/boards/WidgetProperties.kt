@@ -1,42 +1,33 @@
 package dev.dache.app.boards
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.Slider
-import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.board_name_label
@@ -44,30 +35,14 @@ import dev.dache.app.resources.editor_board_section
 import dev.dache.app.resources.editor_nothing_selected
 import dev.dache.app.resources.widget_field_aggregation
 import dev.dache.app.resources.widget_field_chart
-import dev.dache.app.resources.widget_field_frosted
-import dev.dache.app.resources.widget_field_height
-import dev.dache.app.resources.widget_field_opacity
-import dev.dache.app.resources.widget_field_position
 import dev.dache.app.resources.widget_field_range
 import dev.dache.app.resources.widget_field_scope
-import dev.dache.app.resources.widget_field_size
 import dev.dache.app.resources.widget_field_title
 import dev.dache.app.resources.widget_field_title_hint
-import dev.dache.app.resources.widget_field_width
-import dev.dache.app.resources.widget_height_rows
-import dev.dache.app.resources.widget_move_earlier
-import dev.dache.app.resources.widget_move_later
-import dev.dache.app.resources.widget_narrower
-import dev.dache.app.resources.widget_position_earlier
-import dev.dache.app.resources.widget_position_later
 import dev.dache.app.resources.widget_range_days
 import dev.dache.app.resources.widget_remove
 import dev.dache.app.resources.widget_scope_all
 import dev.dache.app.resources.widget_scope_provider
-import dev.dache.app.resources.widget_shorter
-import dev.dache.app.resources.widget_taller
-import dev.dache.app.resources.widget_wider
-import dev.dache.app.resources.widget_width_columns
 import dev.dache.app.ui.theme.LocalChartColors
 import dev.dache.core.boards.Aggregation
 import dev.dache.core.boards.Board
@@ -77,11 +52,11 @@ import dev.dache.core.boards.WidgetChart
 import dev.dache.core.boards.WidgetScope
 import dev.dache.core.dashboard.DashboardState
 import org.jetbrains.compose.resources.stringResource
-import kotlin.math.roundToInt
 
 /**
  * The selected widget's settings, each a row of choices rather than a menu, so every option is in view. With
- * nothing selected it shows the board's name and icon, and how to get started.
+ * nothing selected it shows the board's name and icon, and how to get started. Its groups of settings sit side by
+ * side as far as the width allows, so it works as a wide, short pane under the canvas as well as a narrow one.
  */
 @Composable
 fun WidgetProperties(
@@ -91,15 +66,37 @@ fun WidgetProperties(
     actions: BoardActions,
     modifier: Modifier = Modifier,
 ) {
-    Column(
-        modifier.verticalScroll(rememberScrollState()).padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-    ) {
-        val widget = state.selected
-        if (widget == null) {
-            BoardSection(board, actions)
-        } else {
-            WidgetSection(widget, state, dashboard, overBackground = board.background != null)
+    BoxWithConstraints(modifier) {
+        val columns = ((maxWidth - PANE_PADDING * 2 + GROUP_GAP) / (GROUP_WIDTH + GROUP_GAP)).toInt().coerceAtLeast(1)
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(PANE_PADDING),
+            verticalArrangement = Arrangement.spacedBy(16.dp),
+        ) {
+            val widget = state.selected
+            if (widget == null) {
+                BoardSection(board, actions, columns)
+            } else {
+                WidgetSection(widget, state, dashboard, columns, overBackground = board.background != null)
+            }
+        }
+    }
+}
+
+/**
+ * [groups] of settings in up to [columns] columns, filled in turn, each group kept together. One column stacks
+ * them in order.
+ */
+@Composable
+private fun Groups(
+    columns: Int,
+    groups: List<@Composable ColumnScope.() -> Unit>,
+) {
+    val used = columns.coerceIn(1, groups.size.coerceAtLeast(1))
+    Row(horizontalArrangement = Arrangement.spacedBy(GROUP_GAP)) {
+        for (column in 0 until used) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(16.dp)) {
+                groups.filterIndexed { index, _ -> index % used == column }.forEach { it() }
+            }
         }
     }
 }
@@ -108,9 +105,31 @@ fun WidgetProperties(
 private fun BoardSection(
     board: Board,
     actions: BoardActions,
+    columns: Int,
+) {
+    Text(stringResource(Res.string.editor_board_section), style = MaterialTheme.typography.titleSmall)
+    Groups(
+        columns,
+        listOf(
+            { BoardName(board, actions) },
+            { BoardIconPicker(board.icon, onSelect = actions::setIcon) },
+            {
+                BackgroundPicker(
+                    board.background,
+                    onChange = actions::setBackground,
+                    onUpload = actions::uploadBackground,
+                )
+            },
+        ),
+    )
+}
+
+@Composable
+private fun BoardName(
+    board: Board,
+    actions: BoardActions,
 ) {
     var name by remember(board.name) { mutableStateOf(board.name) }
-    Text(stringResource(Res.string.editor_board_section), style = MaterialTheme.typography.titleSmall)
     OutlinedTextField(
         value = name,
         onValueChange = {
@@ -122,8 +141,6 @@ private fun BoardSection(
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
     )
-    BoardIconPicker(board.icon, onSelect = actions::setIcon)
-    BackgroundPicker(board.background, onChange = actions::setBackground, onUpload = actions::uploadBackground)
     Text(
         stringResource(Res.string.editor_nothing_selected),
         style = MaterialTheme.typography.bodySmall,
@@ -137,6 +154,7 @@ private fun WidgetSection(
     widget: Widget,
     state: BoardEditorState,
     dashboard: DashboardState,
+    columns: Int,
     overBackground: Boolean,
 ) {
     val title = widget.displayTitle()
@@ -157,6 +175,25 @@ private fun WidgetSection(
             Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.widget_remove, title))
         }
     }
+    val placement = state.layout[widget.id]
+    Groups(
+        columns,
+        listOfNotNull(
+            { WhatItShows(widget, change) },
+            { AccountsField(widget, dashboard, change) },
+            placement?.let { { LayoutFields(widget.id, title, it, state) } },
+            // Only over a background is there anything to show through or frost.
+            if (overBackground) ({ GlassFields(widget, change) }) else null,
+        ),
+    )
+}
+
+/** The widget's title, chart, range and how a stat sums up its series. */
+@Composable
+private fun WhatItShows(
+    widget: Widget,
+    change: (Widget) -> Unit,
+) {
     OutlinedTextField(
         value = widget.title,
         onValueChange = { change(widget.copy(title = it)) },
@@ -171,14 +208,8 @@ private fun WidgetSection(
     )
     Field(stringResource(Res.string.widget_field_chart)) {
         Chips(widget.datapoint.charts, widget.chart, { stringResource(it.label) }) {
-            // A widget the user hasn't resized takes the new chart's own height.
+            // A widget the user hasn't resized takes the new chart's own size.
             change(widget.copy(chart = it))
-        }
-    }
-    Field(stringResource(Res.string.widget_field_scope)) {
-        val scopes = scopeOptions(dashboard)
-        Chips(scopes.map { it.first }, widget.scope, { scope -> scopes.first { it.first == scope }.second }) {
-            change(widget.copy(scope = it))
         }
     }
     if (widget.datapoint.shape == DatapointShape.SERIES) {
@@ -195,88 +226,21 @@ private fun WidgetSection(
             }
         }
     }
-    Field(stringResource(Res.string.widget_field_size)) {
-        Stepper(
-            label = stringResource(Res.string.widget_field_width),
-            value = stringResource(Res.string.widget_width_columns, widget.span, Widget.MAX_SPAN),
-            less =
-                stringResource(Res.string.widget_narrower, title) to
-                    { change(widget.copy(span = widget.span - 1)) }.takeIf { widget.span > 1 },
-            more =
-                stringResource(Res.string.widget_wider, title) to
-                    { change(widget.copy(span = widget.span + 1)) }.takeIf { widget.span < Widget.MAX_SPAN },
-        )
-        Stepper(
-            label = stringResource(Res.string.widget_field_height),
-            value = stringResource(Res.string.widget_height_rows, widget.effectiveHeight),
-            less =
-                stringResource(Res.string.widget_shorter, title) to
-                    { change(widget.copy(height = widget.effectiveHeight - 1)) }.takeIf { widget.effectiveHeight > 1 },
-            more =
-                stringResource(Res.string.widget_taller, title) to
-                    { change(widget.copy(height = widget.effectiveHeight + 1)) }
-                        .takeIf { widget.effectiveHeight < Widget.MAX_HEIGHT },
-        )
-    }
-    Field(stringResource(Res.string.widget_field_position)) {
-        val index = state.widgets.indexOfFirst { it.id == widget.id }
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            val earlier = stringResource(Res.string.widget_move_earlier, title)
-            val later = stringResource(Res.string.widget_move_later, title)
-            OutlinedButton(
-                onClick = { state.move(widget.id, -1) },
-                enabled = index > 0,
-                modifier = Modifier.semantics { contentDescription = earlier },
-            ) {
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, contentDescription = null)
-                Text(stringResource(Res.string.widget_position_earlier))
-            }
-            OutlinedButton(
-                onClick = { state.move(widget.id, 1) },
-                enabled = index < state.widgets.lastIndex,
-                modifier = Modifier.semantics { contentDescription = later },
-            ) {
-                Text(stringResource(Res.string.widget_position_later))
-                Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null)
-            }
-        }
-    }
-    if (overBackground) GlassFields(widget, change)
 }
 
-/** How much of the board's background shows through [widget]'s card, saved once let go, and whether it's frosted. */
 @Composable
-private fun GlassFields(
+private fun AccountsField(
     widget: Widget,
+    dashboard: DashboardState,
     change: (Widget) -> Unit,
 ) {
-    var opacity by remember(widget.id, widget.opacity) { mutableFloatStateOf(widget.opacity) }
-    Field(stringResource(Res.string.widget_field_opacity, (opacity * PERCENT).roundToInt())) {
-        Slider(
-            value = opacity,
-            onValueChange = { opacity = it },
-            onValueChangeFinished = { change(widget.copy(opacity = opacity)) },
-            valueRange = Widget.MIN_OPACITY..1f,
-        )
-    }
-    Row(
-        Modifier.fillMaxWidth().toggleable(
-            value = widget.frosted,
-            role = Role.Switch,
-            onValueChange = { change(widget.copy(frosted = it)) },
-        ),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(
-            stringResource(Res.string.widget_field_frosted),
-            Modifier.weight(1f),
-            style = MaterialTheme.typography.labelLarge,
-        )
-        Switch(checked = widget.frosted, onCheckedChange = null)
+    Field(stringResource(Res.string.widget_field_scope)) {
+        val scopes = scopeOptions(dashboard)
+        Chips(scopes.map { it.first }, widget.scope, { scope -> scopes.first { it.first == scope }.second }) {
+            change(widget.copy(scope = it))
+        }
     }
 }
-
-private const val PERCENT = 100
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -293,37 +257,8 @@ private fun <T> Chips(
     }
 }
 
-/** A value with a button either side; a null action disables its button, e.g. at the smallest size. */
 @Composable
-private fun Stepper(
-    label: String,
-    value: String,
-    less: Pair<String, (() -> Unit)?>,
-    more: Pair<String, (() -> Unit)?>,
-) {
-    Row(verticalAlignment = Alignment.CenterVertically) {
-        Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        IconButton(
-            onClick = { less.second?.invoke() },
-            enabled = less.second != null,
-            modifier = Modifier.semantics { contentDescription = less.first },
-        ) { Text("−", style = MaterialTheme.typography.titleMedium) }
-        Text(
-            value,
-            modifier = Modifier.widthIn(min = 96.dp),
-            textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.bodyMedium,
-        )
-        IconButton(
-            onClick = { more.second?.invoke() },
-            enabled = more.second != null,
-            modifier = Modifier.semantics { contentDescription = more.first },
-        ) { Icon(Icons.Filled.Add, contentDescription = null) }
-    }
-}
-
-@Composable
-private fun Field(
+internal fun Field(
     label: String,
     content: @Composable () -> Unit,
 ) {
@@ -349,3 +284,9 @@ private fun scopeOptions(state: DashboardState): List<Pair<WidgetScope, String>>
             .map { WidgetScope(accountId = it.id) to "${it.providerId.displayName} · ${it.displayName}" }
     return all + providers + accounts
 }
+
+private val PANE_PADDING = 16.dp
+private val GROUP_GAP = 24.dp
+
+/** How wide a group of settings needs to be; the pane fits as many side by side as this allows. */
+private val GROUP_WIDTH = 280.dp

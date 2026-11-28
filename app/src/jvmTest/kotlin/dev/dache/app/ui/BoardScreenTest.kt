@@ -16,11 +16,13 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.rightClick
 import dev.dache.app.boards.BoardActions
 import dev.dache.app.boards.BoardScreen
+import dev.dache.app.boards.Layout
 import dev.dache.app.navigation.AppNavigator
 import dev.dache.app.navigation.LocalAppNavigator
 import dev.dache.core.boards.Board
 import dev.dache.core.boards.BoardIcon
 import dev.dache.core.boards.Datapoint
+import dev.dache.core.boards.Orientation
 import dev.dache.core.boards.Widget
 import dev.dache.core.boards.WidgetChart
 import dev.dache.core.dashboard.AccountResult
@@ -102,7 +104,10 @@ class BoardScreenTest {
 
         var saved: List<Widget>? = null
 
-        override fun saveWidgets(widgets: List<Widget>) {
+        override fun saveWidgets(
+            widgets: List<Widget>,
+            layouts: Map<Orientation, Layout>,
+        ) {
             saved = widgets
         }
 

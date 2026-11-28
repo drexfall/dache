@@ -25,6 +25,23 @@ expect fun rememberImageFilePicker(
     onPicked: (ByteArray?) -> Unit,
 ): () -> Unit
 
+/**
+ * Returns a function that asks for a JSON file and passes its text to [onOpened], or null when it can't be read or
+ * is larger than [maxBytes]. Nothing is called when the user cancels.
+ */
+@Composable
+expect fun rememberJsonFileOpener(
+    maxBytes: Int,
+    onOpened: (String?) -> Unit,
+): () -> Unit
+
+/**
+ * Returns a function that asks where to save a JSON file, suggesting [fileName], and writes [text] there.
+ * [onSaved] says whether it was written; nothing is called when the user cancels.
+ */
+@Composable
+expect fun rememberJsonFileSaver(onSaved: (Boolean) -> Unit): (fileName: String, text: String) -> Unit
+
 /** [this] encoded as a PNG, or null where it can't be. */
 internal expect fun ImageBitmap.encodeToPng(): ByteArray?
 
