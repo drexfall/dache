@@ -123,9 +123,17 @@ private fun QrScannerDialog(
                         )
                         Message(stringResource(Res.string.scan_hint), Modifier.align(Alignment.BottomCenter))
                     }
-                    CameraAccess.ASKING -> Message(stringResource(Res.string.scan_camera_needed), Modifier.align(Alignment.Center))
+                    CameraAccess.ASKING ->
+                        Message(
+                            stringResource(Res.string.scan_camera_needed),
+                            Modifier.align(Alignment.Center),
+                        )
                     CameraAccess.DENIED -> Denied(context, onAllow = { permission.launch(Manifest.permission.CAMERA) })
-                    CameraAccess.UNAVAILABLE -> Message(stringResource(Res.string.scan_no_camera), Modifier.align(Alignment.Center))
+                    CameraAccess.UNAVAILABLE ->
+                        Message(
+                            stringResource(Res.string.scan_no_camera),
+                            Modifier.align(Alignment.Center),
+                        )
                 }
                 IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.scan_close))

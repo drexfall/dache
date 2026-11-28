@@ -219,6 +219,13 @@ private fun DacheContent(
             )
         }
     val actionsViewModel = viewModel { actionsViewModel(container, platform.lockAuthenticator) }
+    // Asks for the device lock before something that hands over the user's access, where there is a lock.
+    val confirmWithLock: (suspend () -> Boolean)? =
+        remember(platform.lockAuthenticator) {
+            platform.lockAuthenticator?.takeIf { it.isAvailable() }?.let { lock ->
+                suspend { container.appLock.confirm(lock::authenticate) }
+            }
+        }
     val profilesViewModel = viewModel { ProfilesViewModel(container.accountRepository) { container.deleteProfile(it) } }
     val profiles by profilesViewModel.profiles.collectAsStateWithLifecycle()
     val boardsViewModel = viewModel { BoardsViewModel(container.boardRepository) }
@@ -390,11 +397,18 @@ private fun DacheContent(
                                 onClose = { stack = stack.pop() },
                             )
                         Destination.Plugins, is Destination.PluginSettings, Destination.ShareProfile ->
-                            ProfileToolPages(container, target, onOpenMenu, open, onConnect = { account ->
-                                accountsViewModel.startAdding()
-                                accountsViewModel.selectProvider(ProviderId(account.provider))
-                                account.settings.forEach(accountsViewModel::updateSetting)
-                            })
+                            ProfileToolPages(
+                                container,
+                                target,
+                                onOpenMenu,
+                                open,
+                                onConnect = { account ->
+                                    accountsViewModel.startAdding()
+                                    accountsViewModel.selectProvider(ProviderId(account.provider))
+                                    account.settings.forEach(accountsViewModel::updateSetting)
+                                },
+                                confirmWithLock = confirmWithLock,
+                            )
                         Destination.EditProfile ->
                             EditProfileScreen(
                                 profiles = profiles,

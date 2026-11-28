@@ -25,10 +25,11 @@ internal fun ProfileToolPages(
     onOpenMenu: (() -> Unit)?,
     open: (Destination) -> Unit,
     onConnect: (SharedAccount) -> Unit,
+    confirmWithLock: (suspend () -> Boolean)? = null,
 ) {
     when (target) {
         is Destination.PluginSettings -> PluginSettingsPage(container, target.pluginId, onOpenMenu)
-        Destination.ShareProfile -> SharingPage(container, onOpenMenu, open, onConnect)
+        Destination.ShareProfile -> SharingPage(container, onOpenMenu, open, onConnect, confirmWithLock)
         else -> PluginsPage(container, onOpenMenu, onOpenPlugin = { open(Destination.PluginSettings(it.id)) })
     }
 }

@@ -85,6 +85,8 @@
     <string name="nearby_title">Send to a nearby device</string>
     <string name="nearby_body">On the same Wi-Fi, the other device scans this code, or you paste the link there. The setup goes once, encrypted. The code changes every 30 seconds and stops after 5 minutes. If this device has a firewall, allow incoming TCP on port 47913.</string>
     <string name="nearby_tokens">Include tokens</string>
+    <string name="nearby_tokens_confirm_title">Send this profile’s tokens?</string>
+    <string name="nearby_tokens_confirm_body">Whoever scans the code gets a working token for every account in this profile, and can do anything you can there. Show it only to your own device.</string>
     <string name="nearby_tokens_body">The other device gets working accounts. Anyone who sees the code before it’s used could take them, so share it only in person.</string>
     <string name="nearby_restart">Show a new code</string>
     <string name="nearby_stop">Stop</string>

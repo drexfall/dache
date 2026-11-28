@@ -27,8 +27,7 @@ const val NEARBY_PREFIX = "dache-nearby:"
 fun isNearbyLink(text: String): Boolean = text.trim().startsWith(NEARBY_PREFIX, ignoreCase = true)
 
 /** The first nearby link in [text], such as a message it was shared in, or null. */
-fun findNearbyLink(text: String): String? =
-    NEARBY_LINK.find(text)?.value
+fun findNearbyLink(text: String): String? = NEARBY_LINK.find(text)?.value
 
 // Address, id and key exactly, so punctuation after a link in a sentence isn't taken as part of it.
 private val NEARBY_LINK =

@@ -138,7 +138,12 @@ class ConfigSharingTest {
                         .map { it.displayName },
                 )
                 assertEquals(listOf(SharedAccount("netlify", "beta")), result.needsToken, "acme kept its token")
-                assertEquals(emptySet(), container.plugins.choices.off.first(), "plugin choices stay")
+                assertEquals(
+                    emptySet(),
+                    container.plugins.choices.off
+                        .first(),
+                    "plugin choices stay",
+                )
                 assertEquals(AlertSettings(), container.alertStore.alertSettings.first(), "alerts stay")
             }
         }
@@ -167,7 +172,11 @@ class ConfigSharingTest {
                         .map { it.id },
                 )
                 assertEquals(listOf(SharedAccount("netlify", "beta")), result.needsToken)
-                assertEquals(setOf("coolify"), container.plugins.choices.off.first())
+                assertEquals(
+                    setOf("coolify"),
+                    container.plugins.choices.off
+                        .first(),
+                )
                 assertEquals(setup.alerts, container.alertStore.alertSettings.first())
                 assertEquals(
                     1,
@@ -184,8 +193,18 @@ class ConfigSharingTest {
         runBlocking {
             withTimeout(TIMEOUT) {
                 val container = testContainer()
-                assertEquals("Work", container.configSharing.import(setup).profile.name)
-                assertEquals("Work 2", container.configSharing.import(setup).profile.name)
+                assertEquals(
+                    "Work",
+                    container.configSharing
+                        .import(setup)
+                        .profile.name,
+                )
+                assertEquals(
+                    "Work 2",
+                    container.configSharing
+                        .import(setup)
+                        .profile.name,
+                )
                 assertEquals(
                     "Default 2",
                     container.configSharing

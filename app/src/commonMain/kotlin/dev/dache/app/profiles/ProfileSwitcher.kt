@@ -63,9 +63,9 @@ import dev.dache.app.resources.profile_delete_title
 import dev.dache.app.resources.profile_edit
 import dev.dache.app.resources.profile_name_label
 import dev.dache.app.resources.profile_new
-import dev.dache.app.resources.profile_share
 import dev.dache.app.resources.profile_next
 import dev.dache.app.resources.profile_open_menu
+import dev.dache.app.resources.profile_share
 import dev.dache.app.resources.profile_switcher_description
 import dev.dache.core.model.Profile
 import dev.dache.core.model.Profiles

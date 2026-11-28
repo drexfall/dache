@@ -5,12 +5,12 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dev.dache.app.navigation.Destination
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.nearby_receiving
@@ -23,6 +23,7 @@ import dev.dache.app.resources.share_saved
 import dev.dache.app.resources.share_unreadable
 import dev.dache.app.sharing.ImportResult
 import dev.dache.app.sharing.ImportTarget
+import dev.dache.app.sharing.IncludeTokensDialog
 import dev.dache.app.sharing.IncomingLinkDialog
 import dev.dache.app.sharing.NearbyCard
 import dev.dache.app.sharing.NearbySender
@@ -35,16 +36,14 @@ import dev.dache.app.sharing.SharingActions
 import dev.dache.app.sharing.SharingScreen
 import dev.dache.app.sharing.isNearbyLink
 import dev.dache.app.sharing.nearbyHostOf
-import dev.dache.app.sharing.uniqueName
 import dev.dache.app.sharing.receiveNearby
 import dev.dache.app.sharing.rememberQrScanner
 import dev.dache.app.sharing.rememberSetupFileOpener
 import dev.dache.app.sharing.rememberSetupFileSaver
+import dev.dache.app.sharing.uniqueName
 import dev.dache.app.ui.components.rememberTextCopier
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
 /**
@@ -58,6 +57,7 @@ internal fun SharingPage(
     onOpenMenu: (() -> Unit)?,
     open: (Destination) -> Unit,
     onConnect: (SharedAccount) -> Unit,
+    confirmWithLock: (suspend () -> Boolean)? = null,
 ) {
     val sharing = container.configSharing
     val scope = rememberCoroutineScope()
@@ -73,7 +73,18 @@ internal fun SharingPage(
         }
     val sending by sender.state.collectAsState()
     // A code from the moment the page opens, and a new one after an import switches profiles; leaving ends it.
-    LaunchedEffect(sender, result) { sender.start(includeTokens) }
+    LaunchedEffect(sender, result) {
+        // An import switched profiles: its tokens weren't the ones the user agreed to send.
+        if (result != null) includeTokens = false
+        sender.start(includeTokens)
+    }
+    // Asking for tokens to go in, on a device that has no screen lock to ask for instead.
+    var askingTokens by remember { mutableStateOf(false) }
+    val sendTokens = {
+        includeTokens = true
+        // The code on screen must carry what the switch says.
+        sender.start(true)
+    }
     DisposableEffect(sender) { onDispose { sender.stop() } }
     // A setup that arrived, waiting for the user to say where it goes.
     var arrived by remember { mutableStateOf<Pair<ProfileConfig, ReceivedSetup>?>(null) }
@@ -123,6 +134,16 @@ internal fun SharingPage(
             if (scanned == null) scope.launch { message = getString(Res.string.share_no_code) } else importText(scanned)
         }
 
+    if (askingTokens) {
+        IncludeTokensDialog(
+            onConfirm = {
+                askingTokens = false
+                sendTokens()
+            },
+            onCancel = { askingTokens = false },
+        )
+    }
+
     val incomingLink by container.incomingLinks.pending.collectAsStateWithLifecycle()
     incomingLink?.let { link ->
         IncomingLinkDialog(
@@ -145,10 +166,18 @@ internal fun SharingPage(
             NearbyCard(
                 sending = sending,
                 includeTokens = includeTokens,
-                onIncludeTokens = {
-                    includeTokens = it
-                    // The code on screen must carry what the switch says.
-                    sender.start(it)
+                onIncludeTokens = { on ->
+                    scope.launch {
+                        when (tokenSwitch(on, confirmWithLock)) {
+                            TokenSwitch.OFF -> {
+                                includeTokens = false
+                                sender.start(false)
+                            }
+                            TokenSwitch.ON -> sendTokens()
+                            TokenSwitch.ASK -> askingTokens = true
+                            TokenSwitch.REFUSED -> Unit
+                        }
+                    }
                 },
                 onRestart = { sender.start(includeTokens) },
                 onStop = sender::stop,
@@ -212,7 +241,28 @@ private suspend fun receivedSetup(
     config: ProfileConfig,
 ): ReceivedSetup {
     val default = getString(Res.string.profile_default)
-    val profiles = container.accountRepository.profiles.first().all
+    val profiles =
+        container.accountRepository.profiles
+            .first()
+            .all
     val name = config.name.ifBlank { default }
     return ReceivedSetup(name, uniqueName(name, profiles.map { it.name.ifBlank { default } }.toSet()), profiles)
 }
+
+/** What turning the include-tokens switch [on] or off comes to. */
+internal enum class TokenSwitch { OFF, ON, ASK, REFUSED }
+
+/**
+ * Off at once; on only past the device lock, through [confirmWithLock], since whoever scans the code can act as
+ * the user with them. Without a lock to ask for, the user is asked in the app instead.
+ */
+internal suspend fun tokenSwitch(
+    on: Boolean,
+    confirmWithLock: (suspend () -> Boolean)?,
+): TokenSwitch =
+    when {
+        !on -> TokenSwitch.OFF
+        confirmWithLock == null -> TokenSwitch.ASK
+        confirmWithLock() -> TokenSwitch.ON
+        else -> TokenSwitch.REFUSED
+    }

@@ -31,20 +31,22 @@ import dev.dache.app.resources.nearby_body
 import dev.dache.app.resources.nearby_copy_link
 import dev.dache.app.resources.nearby_countdown
 import dev.dache.app.resources.nearby_ending
-import dev.dache.app.resources.nearby_failed
-import dev.dache.app.resources.nearby_restart
 import dev.dache.app.resources.nearby_expired
+import dev.dache.app.resources.nearby_failed
 import dev.dache.app.resources.nearby_qr_description
 import dev.dache.app.resources.nearby_receive
 import dev.dache.app.resources.nearby_receive_body
 import dev.dache.app.resources.nearby_receive_cancel
 import dev.dache.app.resources.nearby_receive_title
+import dev.dache.app.resources.nearby_restart
 import dev.dache.app.resources.nearby_sent
 import dev.dache.app.resources.nearby_stop
 import dev.dache.app.resources.nearby_stopped
 import dev.dache.app.resources.nearby_title
 import dev.dache.app.resources.nearby_tokens
 import dev.dache.app.resources.nearby_tokens_body
+import dev.dache.app.resources.nearby_tokens_confirm_body
+import dev.dache.app.resources.nearby_tokens_confirm_title
 import dev.dache.app.resources.share_preparing
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
@@ -155,6 +157,24 @@ fun IncomingLinkDialog(
         title = { Text(stringResource(Res.string.nearby_receive_title)) },
         text = { Text(stringResource(Res.string.nearby_receive_body, host)) },
         confirmButton = { TextButton(onClick = onReceive) { Text(stringResource(Res.string.nearby_receive)) } },
+        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.nearby_receive_cancel)) } },
+    )
+}
+
+/**
+ * Asks before tokens go into the nearby code, on a device without a screen lock to ask for instead. Whoever scans
+ * the code gets every token in the profile.
+ */
+@Composable
+fun IncludeTokensDialog(
+    onConfirm: () -> Unit,
+    onCancel: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onCancel,
+        title = { Text(stringResource(Res.string.nearby_tokens_confirm_title)) },
+        text = { Text(stringResource(Res.string.nearby_tokens_confirm_body)) },
+        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.nearby_tokens)) } },
         dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.nearby_receive_cancel)) } },
     )
 }

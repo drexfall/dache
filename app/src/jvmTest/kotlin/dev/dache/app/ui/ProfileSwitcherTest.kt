@@ -86,7 +86,12 @@ class ProfileSwitcherTest {
         var shared = 0
         rule.setContent {
             TestHost {
-                ProfileSwitcher(Profiles(), accountCount = 0, actions = ProfileActions.None, onShareProfile = { shared++ })
+                ProfileSwitcher(
+                    Profiles(),
+                    accountCount = 0,
+                    actions = ProfileActions.None,
+                    onShareProfile = { shared++ },
+                )
             }
         }
 
