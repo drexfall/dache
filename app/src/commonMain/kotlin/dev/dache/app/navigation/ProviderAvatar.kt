@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.painter.Painter
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Density
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import dev.dache.core.icons.ProviderIcons
 import dev.dache.core.model.IconFormat
@@ -76,6 +77,15 @@ internal expect fun decodeSvg(
     density: Density,
 ): Painter?
 
+/** The width and height in [bytes]' header, read without decoding the pixels; null when it isn't an image. */
+internal expect fun rasterSize(bytes: ByteArray): IntSize?
+
+/**
+ * The most pixels an icon may decode to, 16 MB at four bytes each: favicons and manifest icons are a few hundred
+ * pixels across, but a 64 KB PNG of one colour can claim 20000 × 20000 and take gigabytes to decode.
+ */
+internal const val MAX_ICON_PIXELS = 2048L * 2048
+
 /**
  * [icon] as a painter, for provider and board icons alike. Null when the bytes don't decode on this platform, so
  * a fallback is drawn instead. Decoders throw whatever their platform throws on a corrupt image; any of it means
@@ -89,7 +99,10 @@ internal fun iconPainter(
     try {
         when (icon.format) {
             IconFormat.SVG -> decodeSvg(icon.bytes, density)
-            else -> BitmapPainter(icon.bytes.decodeToImageBitmap())
+            else ->
+                rasterSize(icon.bytes)
+                    ?.takeIf { it.width > 0 && it.height > 0 && it.width.toLong() * it.height <= MAX_ICON_PIXELS }
+                    ?.let { BitmapPainter(icon.bytes.decodeToImageBitmap()) }
         }
     } catch (e: Exception) {
         null

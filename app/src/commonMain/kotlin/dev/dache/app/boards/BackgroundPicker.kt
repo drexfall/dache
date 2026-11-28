@@ -148,7 +148,7 @@ private fun BackgroundTile(
 }
 
 /** What uploads may be: still or animated formats both platforms decode. */
-private val BACKGROUND_FORMATS = setOf(IconFormat.PNG, IconFormat.JPEG, IconFormat.GIF, IconFormat.WEBP)
+internal val BACKGROUND_FORMATS = setOf(IconFormat.PNG, IconFormat.JPEG, IconFormat.GIF, IconFormat.WEBP)
 
 private val TILE_WIDTH = 64.dp
 private val TILE_HEIGHT = 44.dp

@@ -84,6 +84,12 @@ class ProfileConfigCodecTest {
     }
 
     @Test
+    fun aSetupAskingForAPresetDictionaryIsRefusedNotHung() {
+        // A zlib header with the preset-dictionary flag: inflating it gives nothing, forever, unless it's caught.
+        assertTrue(ProfileConfigCodec.fromText(ProfileConfigCodec.PREFIX + "eLsAAAABAQIDBAUGBwg").isFailure)
+    }
+
+    @Test
     fun aSetupThatWouldExpandPastTheLimitIsRefused() {
         val huge = config.copy(name = "x".repeat(ProfileConfigCodec.MAX_SETUP_BYTES + 1))
 

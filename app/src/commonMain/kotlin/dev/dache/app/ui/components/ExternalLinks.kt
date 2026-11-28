@@ -38,7 +38,10 @@ import dev.dache.app.resources.link_opens_externally
 import dev.dache.core.linking.normalizeHost
 import org.jetbrains.compose.resources.stringResource
 
-/** The only way UI code leaves the app. Asks first unless the user turned that off. */
+/**
+ * The only way UI code leaves the app. Asks first unless the user turned that off, and opens web links only:
+ * most links come from provider APIs, and a `file:`, `smb:` or app-handler link from one could run something.
+ */
 fun interface LinkOpener {
     fun open(url: String)
 }
@@ -60,7 +63,13 @@ fun ExternalLinkHost(
     var pending by rememberSaveable { mutableStateOf<String?>(null) }
     val opener =
         remember(uriHandler) {
-            LinkOpener { url -> if (currentConfirm) pending = url else uriHandler.openUri(url) }
+            LinkOpener { url ->
+                when {
+                    !isWebLink(url) -> Unit
+                    currentConfirm -> pending = url
+                    else -> uriHandler.openUri(url)
+                }
+            }
         }
     CompositionLocalProvider(LocalLinkOpener provides opener, content = content)
 
@@ -70,7 +79,7 @@ fun ExternalLinkHost(
             onOpen = { dontAskAgain ->
                 pending = null
                 if (dontAskAgain) onStopAsking()
-                uriHandler.openUri(url)
+                if (isWebLink(url)) uriHandler.openUri(url)
             },
             onDismiss = { pending = null },
         )
@@ -150,4 +159,14 @@ fun ExternalLinkIconButton(
     DacheIconButton(onClick = { opener.open(url) }, modifier = modifier) {
         Icon(OpenInNewIcon, contentDescription = label, modifier = Modifier.size(18.dp))
     }
+}
+
+/** An absolute http or https link to a host: the only kind [LinkOpener] opens. */
+internal fun isWebLink(url: String): Boolean {
+    val scheme = url.substringBefore(':', missingDelimiterValue = "").lowercase()
+    val rest = url.substringAfter(':', missingDelimiterValue = "")
+    return (scheme == "https" || scheme == "http") &&
+        rest.startsWith("//") &&
+        rest.length > 2 &&
+        url.none { it.isWhitespace() || it.isISOControl() }
 }

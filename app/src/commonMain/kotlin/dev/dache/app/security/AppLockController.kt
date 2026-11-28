@@ -32,6 +32,9 @@ class AppLockController(
     private val unlocked = MutableStateFlow(false)
     private var backgroundedAt: Instant? = null
     private var authenticating = false
+
+    // When the app left while a prompt was up, kept in case the prompt fails.
+    private var leftDuringPromptAt: Instant? = null
     private var authenticatedAt: Instant? = null
     private var errandAt: Instant? = null
     private var onErrandNow = false
@@ -61,8 +64,13 @@ class AppLockController(
     }
 
     fun onBackground() {
-        if (authenticating) return
         val now = clock.now()
+        if (authenticating) {
+            // The prompt's own screen is another app's, so leaving for it doesn't count; but if the prompt then
+            // fails (the user went home and it was cancelled), the time away counts from here.
+            leftDuringPromptAt = leftDuringPromptAt ?: now
+            return
+        }
         backgroundedAt = now
         onErrandNow = errandAt?.let { now - it <= ERRAND_START } == true
         errandAt = null
@@ -112,9 +120,16 @@ class AppLockController(
             } finally {
                 authenticating = false
             }
+        val leftAt = leftDuringPromptAt
+        leftDuringPromptAt = null
         if (passed) {
             unlocked.value = true
             authenticatedAt = clock.now()
+        } else if (leftAt != null) {
+            // Still away, or back already: either way the next return applies the timeout from when it left, and
+            // a later departure starts the count again.
+            backgroundedAt = leftAt
+            onErrandNow = false
         }
         return passed
     }

@@ -15,6 +15,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
@@ -104,6 +105,27 @@ class AppLockControllerTest {
                 true
             }
             assertEquals(LockState.UNLOCKED, lock.state.value)
+        }
+
+    @Test
+    fun goingAwayDuringAPromptThatFailsStillLocks() =
+        runTest(dispatcher) {
+            settings.value = AppLockSettings(enabled = true, timeout = LockTimeout.ONE_MINUTE)
+            val lock = controller()
+            lock.authenticate { true }
+            clock.advance(5.minutes)
+
+            // Asked to confirm something, the user goes home instead, and the system cancels the prompt.
+            val confirmed =
+                lock.confirm({
+                    lock.onBackground()
+                    false
+                })
+            clock.advance(5.minutes)
+            lock.onForeground()
+
+            assertFalse(confirmed)
+            assertEquals(LockState.LOCKED, lock.state.value)
         }
 
     @Test

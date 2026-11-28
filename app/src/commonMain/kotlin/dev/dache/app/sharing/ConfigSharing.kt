@@ -1,11 +1,14 @@
 package dev.dache.app.sharing
 
+import dev.dache.app.boards.BACKGROUND_FORMATS
 import dev.dache.core.account.AccountRepository
 import dev.dache.core.account.tokenKey
 import dev.dache.core.alerts.AlertStore
 import dev.dache.core.boards.BackgroundStore
+import dev.dache.core.boards.BoardBackground
 import dev.dache.core.boards.BoardRepository
 import dev.dache.core.model.ConnectedAccount
+import dev.dache.core.model.IconFormat
 import dev.dache.core.model.Profile
 import dev.dache.core.model.ProviderIcon
 import dev.dache.core.model.ProviderId
@@ -270,14 +273,20 @@ class ConfigSharing(
                 background = board.background?.copy(image = null),
             )
         }
+        // The same checks as picking a file: a setup from someone else could hold anything here.
         board.backgroundImage
+            ?.takeIf { it.length <= MAX_IMAGE_TEXT }
             ?.let { runCatching { Base64.decode(it) }.getOrNull() }
+            ?.takeIf { it.size <= BoardBackground.MAX_IMAGE_BYTES && IconFormat.sniff(it) in BACKGROUND_FORMATS }
             ?.let { boards.setBackgroundImage(made.id, it) }
         return made.id
     }
 
     private companion object {
         const val DEFAULT_NAME = "Default"
+
+        // Base64 of the largest image a board takes.
+        const val MAX_IMAGE_TEXT = (BoardBackground.MAX_IMAGE_BYTES + 2) / 3 * 4
     }
 }
 

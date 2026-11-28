@@ -29,7 +29,12 @@ internal actual fun inflate(
         val buffer = ByteArray(BUFFER)
         while (!inflater.finished()) {
             val count = inflater.inflate(buffer)
-            require(count > 0 || !inflater.needsInput()) { "That setup is cut short." }
+            // Nothing came out and it isn't done: it needs more input, which there isn't, or a preset dictionary,
+            // which no setup uses. Either way another call returns nothing again, forever.
+            if (count == 0 && !inflater.finished()) {
+                require(!inflater.needsDictionary()) { "That setup is damaged." }
+                throw IllegalArgumentException("That setup is cut short.")
+            }
             out.write(buffer, 0, count)
             require(out.size() <= limit) { "That setup is too large." }
         }

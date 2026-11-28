@@ -42,8 +42,10 @@ import dev.dache.app.sharing.rememberSetupFileOpener
 import dev.dache.app.sharing.rememberSetupFileSaver
 import dev.dache.app.sharing.uniqueName
 import dev.dache.app.ui.components.rememberTextCopier
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.jetbrains.compose.resources.getString
 
 /**
@@ -62,6 +64,9 @@ internal fun SharingPage(
     val sharing = container.configSharing
     val scope = rememberCoroutineScope()
     val copier = rememberTextCopier()
+
+    // A nearby link holds the key to what it sends.
+    val linkCopier = rememberTextCopier(sensitive = true)
     var message by remember { mutableStateOf<String?>(null) }
     var includeTokens by remember { mutableStateOf(false) }
     var result by remember { mutableStateOf<ImportResult?>(null) }
@@ -90,7 +95,10 @@ internal fun SharingPage(
     var arrived by remember { mutableStateOf<Pair<ProfileConfig, ReceivedSetup>?>(null) }
     // Made again after an import, which switches to the new profile.
     val qrText by produceState<String?>(null, result) {
-        value = ProfileConfigCodec.toText(sharing.export(includeTokens = false).withoutImages())
+        value =
+            withContext(Dispatchers.Default) {
+                ProfileConfigCodec.toText(sharing.export(includeTokens = false).withoutImages())
+            }
     }
 
     fun importText(text: String?) {
@@ -171,7 +179,7 @@ internal fun SharingPage(
                 },
                 onRestart = { sender.start(includeTokens) },
                 onStop = sender::stop,
-                onCopyLink = { (sending as? NearbySending.Waiting)?.link?.let(copier::copy) },
+                onCopyLink = { (sending as? NearbySending.Waiting)?.link?.let(linkCopier::copy) },
             )
         },
         actions =
@@ -257,7 +265,11 @@ internal suspend fun tokenSwitch(
         else -> TokenSwitch.REFUSED
     }
 
-/** The setup in [text]: a nearby link to fetch, after [onReceiving], a file's JSON, or a code's text. */
+/**
+ * The setup in [text]: a nearby link to fetch, after [onReceiving], a file's JSON, or a code's text. Only a nearby
+ * transfer, which the user started on both devices, may bring tokens; a file or a code anyone could have made
+ * loses any it has, so its accounts wait for the user's own.
+ */
 private suspend fun readSetup(
     text: String,
     onReceiving: suspend () -> Unit,
@@ -265,8 +277,12 @@ private suspend fun readSetup(
     when {
         isNearbyLink(text) -> {
             onReceiving()
-            receiveNearby(text).mapCatching { ProfileConfigCodec.fromText(it.decodeToString()).getOrThrow() }
+            receiveNearby(text).mapCatching { bytes ->
+                withContext(Dispatchers.Default) { ProfileConfigCodec.fromText(bytes.decodeToString()).getOrThrow() }
+            }
         }
-        text.startsWith("{") -> ProfileConfigCodec.fromJson(text)
-        else -> ProfileConfigCodec.fromText(text)
+        text.startsWith("{") -> withContext(Dispatchers.Default) { ProfileConfigCodec.fromJson(text) }.withoutTokens()
+        else -> withContext(Dispatchers.Default) { ProfileConfigCodec.fromText(text) }.withoutTokens()
     }
+
+private fun Result<ProfileConfig>.withoutTokens(): Result<ProfileConfig> = map { it.withoutTokens() }
