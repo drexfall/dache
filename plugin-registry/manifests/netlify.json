@@ -1,9 +1,9 @@
 {
   "$schema": "../../schema/manifest.schema.json",
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "id": "netlify",
   "name": "Netlify",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "publisher": "dache",
   "dashboardUrl": "https://app.netlify.com",
   "tokenUrl": "https://app.netlify.com/user/applications#personal-access-tokens",
@@ -187,5 +187,14 @@
     { "id": "sites", "title": "Sites", "resources": ["site"] },
     { "id": "dns", "title": "DNS", "resources": ["domain", "dnsRecord"] },
     { "id": "forms", "title": "Forms", "resources": ["form"] }
+  ],
+  "alerts": [
+    {
+      "id": "deployFailed",
+      "label": "Deploy failed",
+      "description": "The latest deploy of a site failed.",
+      "kind": "site",
+      "statuses": ["FAILED"]
+    }
   ]
 }

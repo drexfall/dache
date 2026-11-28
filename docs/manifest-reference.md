@@ -55,6 +55,38 @@ Each resource, nested request and the validate request can name the token `permi
 
 `pages` splits an account into pages beside its dashboard, e.g. `{ "id": "dns", "title": "DNS", "resources": ["domain", "dnsRecord"] }`, naming kinds and service ids. Every resource must be on a page; without `pages`, each kind and service gets its own.
 
+## Alerts
+
+`alerts` lists what background checks can notify about. Each alert is a category users switch on and off per profile on the Notifications & alerts page. On Android each one is also a notification category, under a group for the profile, so the system settings can silence it or change its sound. Alerts need `"manifestVersion": 2`; manifests without them can stay on version 1.
+
+```json
+"alerts": [
+  {
+    "id": "deployFailed",
+    "label": "Deploy failed",
+    "description": "The latest deploy of a site failed.",
+    "kind": "site",
+    "statuses": ["FAILED"],
+    "importance": "high"
+  }
+]
+```
+
+- `id`: stable, unique in the manifest, `[a-z][A-Za-z0-9]*`. Users' choices are stored under `plugin/id`, so renaming it resets them.
+- `label`: names the event. It labels the switch and heads each notification (`Deploy failed: my-site`).
+- `kind` and `statuses`: the alert fires for each resource of that kind whose status is listed.
+  - `site`: the site's latest deploy (`DeployStatus`).
+  - `ciRun`: the latest run of each workflow (`DeployStatus`).
+  - `monitor`: `MonitorStatus`.
+  - `server`: `ServerStatus`.
+  - `service`: `ServiceStatus`. Set `service` to a service id to watch only that one.
+  - `domain`: any of the domain's certificates (`CertificateStatus`).
+  - The plugin must list a resource of the kind.
+- `default` (default `true`): whether the alert is on before the user chooses. Set it to `false` for states that are often intentional, such as a server switched off.
+- `importance`: `high` sounds and peeks onto the screen, `default` is a normal notification, `low` is silent.
+
+A problem alerts once, when it first appears, and again only after it has cleared. When a plugin update adds an alert, the first check after the update records what is already wrong instead of notifying about it.
+
 ## Rate limits
 
 Requests are paced per account. `"limits": { "requestsPerMinute": 10 }` keeps a plugin under a provider's documented limit (UptimeRobot's free plan), and `maxRequestsPerRefresh` (default 300) stops a refresh that would send more. A `429` whose `Retry-After` is short is waited out and retried; a response with `X-RateLimit-Remaining: 0` (or `RateLimit-Remaining`) holds the account's next requests until the reset. A hold longer than 15 seconds fails the request as rate-limited instead of stalling the refresh.

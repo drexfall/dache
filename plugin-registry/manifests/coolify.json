@@ -1,9 +1,9 @@
 {
   "$schema": "../../schema/manifest.schema.json",
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "id": "coolify",
   "name": "Coolify",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "dache",
   "selfHosted": {
     "label": "Coolify server",
@@ -135,6 +135,25 @@
       "resources": [
         "server"
       ]
+    }
+  ],
+  "alerts": [
+    {
+      "id": "applicationDown",
+      "label": "Application down",
+      "description": "An application stopped or is failing its health check.",
+      "kind": "service",
+      "service": "applications",
+      "statuses": ["DOWN"],
+      "importance": "high"
+    },
+    {
+      "id": "serverUnreachable",
+      "label": "Server unreachable",
+      "description": "Coolify can't reach a server.",
+      "kind": "server",
+      "statuses": ["OFF"],
+      "importance": "high"
     }
   ]
 }

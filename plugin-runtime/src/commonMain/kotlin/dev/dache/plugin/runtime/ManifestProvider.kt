@@ -6,6 +6,7 @@ import dev.dache.core.model.AccountSetting
 import dev.dache.core.model.ActionInfo
 import dev.dache.core.model.ActionPreview
 import dev.dache.core.model.ActionRequest
+import dev.dache.core.model.AlertCategory
 import dev.dache.core.model.Capability
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderError
@@ -85,6 +86,8 @@ class ManifestProvider(
         status?.let { reader -> attempt { reader.read() } } ?: super.fetchStatus()
 
     override val actions: List<ActionInfo> get() = executor.infos
+
+    override val alertCategories: List<AlertCategory> = AlertRules.categories(manifest)
 
     override val accountSettings: List<AccountSetting> =
         manifest.settings.map { AccountSetting(it.key, it.label, it.hint, it.required) }

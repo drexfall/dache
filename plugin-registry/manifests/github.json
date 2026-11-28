@@ -1,9 +1,9 @@
 {
   "$schema": "../../schema/manifest.schema.json",
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "id": "github",
   "name": "GitHub",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "publisher": "dache",
   "dashboardUrl": "https://github.com",
   "tokenUrl": "https://github.com/settings/personal-access-tokens/new",
@@ -176,5 +176,14 @@
     { "id": "actions", "title": "Actions", "resources": ["ciRun"] },
     { "id": "deployments", "title": "Deployments", "resources": ["deployment"] },
     { "id": "repositories", "title": "Repositories", "resources": ["repository"] }
+  ],
+  "alerts": [
+    {
+      "id": "ciFailed",
+      "label": "CI failed",
+      "description": "The latest run of a workflow failed.",
+      "kind": "ciRun",
+      "statuses": ["FAILED"]
+    }
   ]
 }
