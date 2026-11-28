@@ -53,8 +53,11 @@ import dev.dache.app.resources.board_import_failed_title
 import dev.dache.app.resources.board_more
 import dev.dache.app.resources.board_name_label
 import dev.dache.app.resources.board_open_editor
+import dev.dache.app.resources.context_widget_remove
 import dev.dache.app.resources.overview_empty_body
 import dev.dache.app.resources.overview_empty_title
+import dev.dache.app.resources.widget_remove_body
+import dev.dache.app.resources.widget_remove_title
 import dev.dache.app.resources.widget_save
 import dev.dache.app.status.StatusBanner
 import dev.dache.app.ui.components.ContextMenuArea
@@ -108,6 +111,7 @@ fun BoardScreen(
 ) {
     var customizing by remember { mutableStateOf(false) }
     var deleting by remember { mutableStateOf(false) }
+    var removing by remember { mutableStateOf<Widget?>(null) }
     val now = remember(state.lastUpdated) { Clock.System.now() }
 
     PageScaffold(
@@ -156,7 +160,15 @@ fun BoardScreen(
                 val metrics = GridMetrics.of(maxWidth, LocalDensity.current)
                 WidgetGrid(board.widgets, layout, metrics) { widget, _ ->
                     val value = remember(widget, state, now) { WidgetData.evaluate(widget, state, now) }
-                    val menu = boardWidgetMenu(widget, board, actions, onEdit, onCustomize = { customizing = true })
+                    val menu =
+                        boardWidgetMenu(
+                            widget,
+                            board,
+                            actions,
+                            onEdit,
+                            onCustomize = { customizing = true },
+                            onRemove = { removing = widget },
+                        )
                     ContextMenuArea(menu) { menuActions ->
                         WidgetCard(
                             widget = widget,
@@ -182,6 +194,13 @@ fun BoardScreen(
     }
     if (deleting) {
         DeleteDialog(board.name, onConfirm = actions::delete, onDismiss = { deleting = false })
+    }
+    removing?.let { widget ->
+        RemoveWidgetDialog(
+            title = widget.displayTitle(),
+            onConfirm = { actions.saveWidgets(board.widgets.filterNot { it.id == widget.id }, board.layouts) },
+            onDismiss = { removing = null },
+        )
     }
 }
 
@@ -246,6 +265,27 @@ private fun CustomizeDialog(
                 },
                 enabled = name.isNotBlank(),
             ) { Text(stringResource(Res.string.widget_save)) }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+    )
+}
+
+/** Asks before a right click removes a widget from the board, which has no undo outside the editor. */
+@Composable
+private fun RemoveWidgetDialog(
+    title: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(Res.string.widget_remove_title, title)) },
+        text = { Text(stringResource(Res.string.widget_remove_body)) },
+        confirmButton = {
+            TextButton(onClick = {
+                onDismiss()
+                onConfirm()
+            }) { Text(stringResource(Res.string.context_widget_remove)) }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
@@ -319,11 +359,13 @@ fun BoardPage(
     onConnectAccount: () -> Unit,
 ) {
     board ?: return
+    // The newest callback: one remembered with the board would see the boards as they were when the page opened.
+    val deleted by rememberUpdatedState(onDeleted)
     key(board.id) {
         BoardScreen(
             board = board,
             state = state,
-            actions = remember(board.id) { viewModel.actionsFor(board.id) { onDeleted(board.id) } },
+            actions = remember(board.id) { viewModel.actionsFor(board.id) { deleted(board.id) } },
             onEdit = onEdit,
             onRefresh = onRefresh,
             onOpenMenu = onOpenMenu,

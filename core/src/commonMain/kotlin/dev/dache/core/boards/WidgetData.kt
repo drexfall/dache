@@ -70,14 +70,21 @@ data class UptimeRow(
 sealed interface WidgetValue {
     val unit: ValueUnit
 
-    /** The currency of a [ValueUnit.MONEY] value; null when the accounts report none, or several. */
+    /** The currency of a [ValueUnit.MONEY] value; null when the accounts report none. */
     val currency: String?
+
+    /**
+     * Currencies some accounts in scope report money in that [currency] leaves out, since amounts in different
+     * currencies can't be added up. Empty for anything else.
+     */
+    val otherCurrencies: Set<String> get() = emptySet()
 
     /** A value per UTC day, oldest first. Count series have every day; measured ones only days with data. */
     data class Series(
         val points: List<TimedValue>,
         override val unit: ValueUnit,
         override val currency: String? = null,
+        override val otherCurrencies: Set<String> = emptySet(),
     ) : WidgetValue
 
     /** One number; null when there is nothing to compute it from. */
@@ -85,6 +92,7 @@ sealed interface WidgetValue {
         val value: Double?,
         override val unit: ValueUnit,
         override val currency: String? = null,
+        override val otherCurrencies: Set<String> = emptySet(),
     ) : WidgetValue
 
     data class Items(
@@ -122,6 +130,7 @@ object WidgetData {
                         aggregate(series.points, widget.effectiveAggregation),
                         series.unit,
                         series.currency,
+                        series.otherCurrencies,
                     )
                 } else {
                     series
@@ -184,7 +193,16 @@ object WidgetData {
                     datapoint.unit,
                 )
             Datapoint.DAILY_COST -> {
-                val billings = results.mapNotNull { it.snapshot?.billing }
+                // Only one currency is added up: the one most accounts bill in, then the first by code.
+                val byCurrency = results.mapNotNull { it.snapshot?.billing }.groupBy { it.currency }
+                val currency =
+                    byCurrency.entries
+                        .sortedWith(
+                            compareByDescending<Map.Entry<String, *>> { byCurrency.getValue(it.key).size }
+                                .thenBy { it.key },
+                        ).firstOrNull()
+                        ?.key
+                val billings = byCurrency[currency].orEmpty()
                 val points =
                     billings
                         .flatMap { it.dailyCost }
@@ -192,7 +210,7 @@ object WidgetData {
                         .groupBy { startOfUtcDay(it.at) }
                         .map { (day, values) -> TimedValue(day, values.sumOf { it.value }) }
                         .sortedBy { it.at }
-                WidgetValue.Series(points, datapoint.unit, billings.map { it.currency }.distinct().singleOrNull())
+                WidgetValue.Series(points, datapoint.unit, currency, byCurrency.keys - setOfNotNull(currency))
             }
             else -> error("$datapoint is not a series")
         }
