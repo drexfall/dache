@@ -18,7 +18,7 @@ class SecretServiceTokenVault(
         key: TokenKey,
         token: String,
     ) {
-        val result = run(listOf("store", "--label=Dache token ($key)") + key.attributes(), stdin = token)
+        val result = run(listOf("store", "--label=dache token ($key)") + key.attributes(), stdin = token)
         if (result.exitCode != 0) {
             throw VaultUnavailableException(
                 "secret-tool store failed with exit code ${result.exitCode}: ${result.stderr.take(MAX_STDERR)}",

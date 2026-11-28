@@ -25,6 +25,7 @@ import dev.dache.app.resources.Res
 import dev.dache.app.resources.alerts_timer_failed
 import dev.dache.app.resources.app_name
 import dev.dache.core.account.DataStoreAccountStore
+import dev.dache.core.boards.FileBoardStore
 import dev.dache.core.dashboard.FileHistoryStore
 import dev.dache.core.dashboard.FileSnapshotStore
 import dev.dache.core.icons.FileIconStore
@@ -62,7 +63,7 @@ fun main(args: Array<String>) {
         )
     if (headless) exitProcess(runCheck(container, platform.notifier))
     val timerProblem = MutableStateFlow<String?>(null)
-    // Keep the system's schedule in step with the setting, and its launcher pointing at this copy of Dache.
+    // Keep the system's schedule in step with the setting, and its launcher pointing at this copy of dache.
     container.scope.launch(Dispatchers.IO) {
         container.alertStore.alertSettings
             .distinctUntilChanged()
@@ -119,6 +120,7 @@ private fun stores(
         snapshots = FileSnapshotStore(FileSystem.SYSTEM, File(dataDir, "snapshots").toOkioPath()),
         history = FileHistoryStore(FileSystem.SYSTEM, File(dataDir, "history").toOkioPath()),
         icons = FileIconStore(FileSystem.SYSTEM, File(dataDir, "icons").toOkioPath()),
+        boards = FileBoardStore(FileSystem.SYSTEM, File(dataDir, "boards").toOkioPath()),
     )
 }
 

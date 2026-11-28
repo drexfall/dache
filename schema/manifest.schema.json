@@ -1,7 +1,7 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://raw.githubusercontent.com/drexfall/dache/main/schema/manifest.schema.json",
-  "title": "Dache plugin manifest",
+  "title": "dache plugin manifest",
   "$ref": "#/$defs/PluginManifest",
   "$defs": {
     "ActionSpec": {

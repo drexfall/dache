@@ -4,7 +4,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.serialization.Serializable
 
 /**
- * One write Dache sent: when, with which plugin and account, what it did to what, and whether it worked. Never
+ * One write dache sent: when, with which plugin and account, what it did to what, and whether it worked. Never
  * the token, inputs or the request, which can hold values the user wouldn't want kept.
  */
 @Serializable
