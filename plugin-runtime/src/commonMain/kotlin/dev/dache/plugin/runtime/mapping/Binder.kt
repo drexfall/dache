@@ -188,7 +188,7 @@ private class MissingFieldException(
 
 /**
  * Some providers name records relative to their zone (`www`, or `@` for the zone itself); others give the full
- * hostname. Dache always uses the full hostname, so records link the same way whichever provider they're from.
+ * hostname. dache always uses the full hostname, so records link the same way whichever provider they're from.
  */
 internal fun qualified(
     name: String,
