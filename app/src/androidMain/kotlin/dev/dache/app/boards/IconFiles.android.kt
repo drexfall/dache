@@ -4,6 +4,7 @@ import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asAndroidBitmap
@@ -38,6 +39,59 @@ actual fun rememberImageFilePicker(
             callback.value(bytes)
         }
     return { launcher.launch(arrayOf("image/*")) }
+}
+
+@Composable
+actual fun rememberJsonFileOpener(
+    maxBytes: Int,
+    onOpened: (String?) -> Unit,
+): () -> Unit {
+    val context = LocalContext.current
+    val callback = rememberUpdatedState(onOpened)
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@rememberLauncherForActivityResult
+            val text =
+                try {
+                    context.contentResolver.openInputStream(uri)?.use { input ->
+                        input.readNBytesCompat(maxBytes + 1).takeIf { it.size <= maxBytes }?.decodeToString()
+                    }
+                } catch (_: IOException) {
+                    null
+                } catch (_: SecurityException) {
+                    null
+                }
+            callback.value(text)
+        }
+    // Some file managers label JSON as plain text or as nothing in particular.
+    return { launcher.launch(arrayOf("application/json", "text/plain", "application/octet-stream")) }
+}
+
+@Composable
+actual fun rememberJsonFileSaver(onSaved: (Boolean) -> Unit): (fileName: String, text: String) -> Unit {
+    val context = LocalContext.current
+    val callback = rememberUpdatedState(onSaved)
+    // The text waits here while the user picks where it goes.
+    val pending = remember { arrayOfNulls<String>(1) }
+    val launcher =
+        rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/json")) { uri ->
+            val text = pending[0]
+            pending[0] = null
+            if (uri == null || text == null) return@rememberLauncherForActivityResult
+            val written =
+                try {
+                    context.contentResolver.openOutputStream(uri)?.use { it.write(text.encodeToByteArray()) } != null
+                } catch (_: IOException) {
+                    false
+                } catch (_: SecurityException) {
+                    false
+                }
+            callback.value(written)
+        }
+    return { fileName, text ->
+        pending[0] = text
+        launcher.launch(fileName)
+    }
 }
 
 private const val PNG_QUALITY = 100

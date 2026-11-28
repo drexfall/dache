@@ -36,6 +36,7 @@ import androidx.compose.ui.unit.dp
 import dev.dache.app.accounts.AccountsSection
 import dev.dache.app.boards.BoardIconImage
 import dev.dache.app.boards.MAX_ICON_FILE_BYTES
+import dev.dache.app.boards.UploadIcon
 import dev.dache.app.boards.iconFromUpload
 import dev.dache.app.boards.rememberImageFilePicker
 import dev.dache.app.resources.Res
@@ -45,6 +46,7 @@ import dev.dache.app.resources.board_delete_body
 import dev.dache.app.resources.board_delete_title
 import dev.dache.app.resources.board_icon_not_image
 import dev.dache.app.resources.board_icon_unreadable
+import dev.dache.app.resources.nav_import_board
 import dev.dache.app.resources.nav_new_board
 import dev.dache.app.resources.nav_plugins
 import dev.dache.app.resources.profile_board_widgets
@@ -91,6 +93,9 @@ interface ProfileBoardActions {
     fun editBoard(board: Board)
 
     fun newBoard()
+
+    /** Asks for a board file and adds it as a new board. */
+    fun importBoard()
 
     fun deleteBoard(board: Board)
 }
@@ -281,6 +286,11 @@ private fun BoardsSection(
                 modifier = Modifier.clickable(role = Role.Button, onClick = actions::newBoard),
                 leadingContent = { Icon(Icons.Filled.Add, contentDescription = null) },
                 headlineContent = { Text(stringResource(Res.string.nav_new_board)) },
+            )
+            ListItem(
+                modifier = Modifier.clickable(role = Role.Button, onClick = actions::importBoard),
+                leadingContent = { Icon(UploadIcon, contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.nav_import_board)) },
             )
         }
     }
