@@ -108,22 +108,23 @@ internal actual fun decodeImage(
     maxSide: Int,
 ): ImageBitmap? =
     try {
-        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-        BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
-        val (width, height) = bounds.outWidth to bounds.outHeight
-        if (width <= 0 || height <= 0) {
-            null
-        } else {
-            var sample = 1
-            while (maxOf(width, height) / (sample * 2) >= maxSide) sample *= 2
-            val decodedPixels = (width.toLong() / sample) * (height.toLong() / sample)
-            if (decodedPixels > MAX_DECODED_PIXELS) {
-                null
-            } else {
-                val options = BitmapFactory.Options().apply { inSampleSize = sample }
-                BitmapFactory.decodeByteArray(bytes, 0, bytes.size, options)?.asImageBitmap()
-            }
-        }
+        val options = sampledOptions(bytes, maxSide)
+        options?.let { BitmapFactory.decodeByteArray(bytes, 0, bytes.size, it) }?.asImageBitmap()
     } catch (e: Exception) {
         null
     }
+
+/** Options that decode [bytes] at the coarsest sample still [maxSide] wide; null if it isn't an image or too big. */
+private fun sampledOptions(
+    bytes: ByteArray,
+    maxSide: Int,
+): BitmapFactory.Options? {
+    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+    val (width, height) = bounds.outWidth to bounds.outHeight
+    if (width <= 0 || height <= 0) return null
+    var sample = 1
+    while (maxOf(width, height) / (sample * 2) >= maxSide) sample *= 2
+    val decodedPixels = (width.toLong() / sample) * (height.toLong() / sample)
+    return BitmapFactory.Options().apply { inSampleSize = sample }.takeIf { decodedPixels <= MAX_DECODED_PIXELS }
+}

@@ -251,7 +251,13 @@ class BoardEditorTest {
         rule.onNode(hasSetTextAction() and hasText("Alpha ")).performTextInput("x")
         rule.waitForIdle()
 
-        assertEquals("Alpha x", harness.saved.orEmpty().single().title)
+        assertEquals(
+            "Alpha x",
+            harness.saved
+                .orEmpty()
+                .single()
+                .title,
+        )
     }
 
     @Test

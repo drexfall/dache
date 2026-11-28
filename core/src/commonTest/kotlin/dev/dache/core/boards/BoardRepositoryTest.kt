@@ -40,7 +40,11 @@ class BoardRepositoryTest {
             val boards = repository()
             val ops = boards.create("Ops")
             val newer = "/data/boards/from-a-newer-version.json".toPath()
-            fileSystem.write(newer) { writeUtf8("""{"id":"x","name":"X","profileId":"default","widgets":[{"id":"w","datapoint":"SOMETHING_NEW"}]}""") }
+            fileSystem.write(newer) {
+                // A datapoint this version doesn't have, so the file doesn't decode here.
+                writeUtf8("""{"id":"x","name":"X","profileId":"default",""")
+                writeUtf8(""""widgets":[{"id":"w","datapoint":"SOMETHING_NEW"}]}""")
+            }
 
             assertTrue(boards.delete(ops.id))
 
