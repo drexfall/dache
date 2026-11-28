@@ -10,6 +10,7 @@ import dev.dache.core.model.Profile
 import dev.dache.core.model.ProviderIcon
 import dev.dache.core.model.ProviderId
 import dev.dache.core.security.TokenVault
+import dev.dache.plugin.api.SelfHostedSpec
 import dev.dache.plugin.registry.PluginManager
 import kotlinx.coroutines.flow.first
 import kotlin.io.encoding.Base64
@@ -114,11 +115,15 @@ class ConfigSharing(
     suspend fun import(
         config: ProfileConfig,
         target: ImportTarget = ImportTarget.NewProfile,
-    ): ImportResult =
-        when (target) {
-            ImportTarget.NewProfile -> importAsNew(config)
-            is ImportTarget.Existing -> importInto(config, target.profileId, target.mode)
+    ): ImportResult {
+        // A setup may come from anyone. A certificate it pinned would have this device trust that server's
+        // certificate unasked, so the user confirms each one here instead.
+        val safe = config.copy(accounts = config.accounts.map { it.copy(settings = it.settings.withoutPins()) })
+        return when (target) {
+            ImportTarget.NewProfile -> importAsNew(safe)
+            is ImportTarget.Existing -> importInto(safe, target.profileId, target.mode)
         }
+    }
 
     private suspend fun importAsNew(config: ProfileConfig): ImportResult {
         val taken =
@@ -258,3 +263,6 @@ internal fun uniqueName(
     while ("$name $number" in taken) number++
     return "$name $number"
 }
+
+/** These account settings without a pinned server certificate, which only the user may decide to trust. */
+internal fun Map<String, String>.withoutPins(): Map<String, String> = this - SelfHostedSpec.CERTIFICATE_SETTING

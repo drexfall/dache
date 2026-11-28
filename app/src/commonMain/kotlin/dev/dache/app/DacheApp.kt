@@ -403,9 +403,7 @@ private fun DacheContent(
                                 onOpenMenu,
                                 open,
                                 onConnect = { account ->
-                                    accountsViewModel.startAdding()
-                                    accountsViewModel.selectProvider(ProviderId(account.provider))
-                                    account.settings.forEach(accountsViewModel::updateSetting)
+                                    accountsViewModel.startAddingFrom(ProviderId(account.provider), account.settings)
                                 },
                                 confirmWithLock = confirmWithLock,
                             )

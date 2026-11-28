@@ -215,6 +215,24 @@ class ConfigSharingTest {
         }
 
     @Test
+    fun anImportNeverBringsAPinnedCertificate() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val container = testContainer()
+                val pinned =
+                    SharedAccount(
+                        "coolify",
+                        "lab",
+                        settings = mapOf("server" to "https://lab.example", "certificate" to "AA:BB"),
+                    )
+
+                val result = container.configSharing.import(setup.copy(accounts = listOf(pinned)))
+
+                assertEquals(mapOf("server" to "https://lab.example"), result.needsToken.single().settings)
+            }
+        }
+
+    @Test
     fun aTakenNameGetsANumber() {
         assertEquals("Work", uniqueName("Work", setOf("Home")))
         assertEquals("Work 3", uniqueName("Work", setOf("Work", "Work 2")))
