@@ -12,10 +12,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -48,6 +46,8 @@ import dev.dache.app.resources.nearby_tokens_body
 import dev.dache.app.resources.nearby_tokens_confirm_body
 import dev.dache.app.resources.nearby_tokens_confirm_title
 import dev.dache.app.resources.share_preparing
+import dev.dache.app.ui.components.DacheOutlinedButton
+import dev.dache.app.ui.components.DacheTextButton
 import kotlinx.coroutines.delay
 import org.jetbrains.compose.resources.stringResource
 import kotlin.time.ComparableTimeMark
@@ -109,10 +109,10 @@ fun NearbyCard(
                 when (sending) {
                     NearbySending.Starting -> Unit
                     is NearbySending.Waiting -> {
-                        OutlinedButton(onClick = onCopyLink) { Text(stringResource(Res.string.nearby_copy_link)) }
-                        OutlinedButton(onClick = onStop) { Text(stringResource(Res.string.nearby_stop)) }
+                        DacheOutlinedButton(onClick = onCopyLink) { Text(stringResource(Res.string.nearby_copy_link)) }
+                        DacheOutlinedButton(onClick = onStop) { Text(stringResource(Res.string.nearby_stop)) }
                     }
-                    else -> OutlinedButton(onClick = onRestart) { Text(stringResource(Res.string.nearby_restart)) }
+                    else -> DacheOutlinedButton(onClick = onRestart) { Text(stringResource(Res.string.nearby_restart)) }
                 }
             }
         }
@@ -159,8 +159,12 @@ fun IncomingLinkDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(Res.string.nearby_receive_title)) },
         text = { Text(stringResource(Res.string.nearby_receive_body, host)) },
-        confirmButton = { TextButton(onClick = onReceive) { Text(stringResource(Res.string.nearby_receive)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.nearby_receive_cancel)) } },
+        confirmButton = { DacheTextButton(onClick = onReceive) { Text(stringResource(Res.string.nearby_receive)) } },
+        dismissButton = {
+            DacheTextButton(
+                onClick = onCancel,
+            ) { Text(stringResource(Res.string.nearby_receive_cancel)) }
+        },
     )
 }
 
@@ -177,7 +181,11 @@ fun IncludeTokensDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(Res.string.nearby_tokens_confirm_title)) },
         text = { Text(stringResource(Res.string.nearby_tokens_confirm_body)) },
-        confirmButton = { TextButton(onClick = onConfirm) { Text(stringResource(Res.string.nearby_tokens)) } },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.nearby_receive_cancel)) } },
+        confirmButton = { DacheTextButton(onClick = onConfirm) { Text(stringResource(Res.string.nearby_tokens)) } },
+        dismissButton = {
+            DacheTextButton(
+                onClick = onCancel,
+            ) { Text(stringResource(Res.string.nearby_receive_cancel)) }
+        },
     )
 }

@@ -11,11 +11,8 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -108,9 +105,9 @@ private fun ConfirmLinkDialog(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onOpen(dontAskAgain) }) { Text(stringResource(Res.string.link_dialog_open)) }
+            DacheTextButton(onClick = { onOpen(dontAskAgain) }) { Text(stringResource(Res.string.link_dialog_open)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        dismissButton = { DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -132,9 +129,9 @@ fun ExternalLinkButton(
         )
     }
     if (outlined) {
-        OutlinedButton(onClick = { opener.open(url) }, modifier = modifier) { content() }
+        DacheOutlinedButton(onClick = { opener.open(url) }, modifier = modifier) { content() }
     } else {
-        TextButton(onClick = {
+        DacheTextButton(onClick = {
             opener.open(url)
         }, modifier = modifier, contentPadding = ButtonDefaults.TextButtonContentPadding) {
             content()
@@ -150,7 +147,7 @@ fun ExternalLinkIconButton(
     modifier: Modifier = Modifier,
 ) {
     val opener = LocalLinkOpener.current
-    IconButton(onClick = { opener.open(url) }, modifier = modifier) {
+    DacheIconButton(onClick = { opener.open(url) }, modifier = modifier) {
         Icon(OpenInNewIcon, contentDescription = label, modifier = Modifier.size(18.dp))
     }
 }

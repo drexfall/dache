@@ -8,7 +8,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -60,10 +59,10 @@ fun <T> Paged(
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     textAlign = TextAlign.End,
                 )
-                IconButton(onClick = { page = current - 1 }, enabled = current > 0) {
+                DacheIconButton(onClick = { page = current - 1 }, enabled = current > 0) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowLeft, stringResource(Res.string.page_previous))
                 }
-                IconButton(onClick = { page = current + 1 }, enabled = current < pages - 1) {
+                DacheIconButton(onClick = { page = current + 1 }, enabled = current < pages - 1) {
                     Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, stringResource(Res.string.page_next))
                 }
             }

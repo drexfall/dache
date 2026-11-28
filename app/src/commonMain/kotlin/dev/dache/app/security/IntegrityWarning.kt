@@ -10,7 +10,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
@@ -28,6 +27,7 @@ import dev.dache.app.resources.integrity_su_binary
 import dev.dache.app.resources.integrity_test_keys
 import dev.dache.app.resources.integrity_title
 import dev.dache.app.resources.integrity_unverified_boot
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.core.security.IntegrityChecker
 import dev.dache.core.security.IntegritySignal
 import dev.dache.core.security.IntegrityWarningSettings
@@ -66,12 +66,12 @@ fun IntegrityWarning(
             }
         },
         confirmButton = {
-            TextButton(onClick = { onSave(IntegrityWarningSettings(seen = signals)) }) {
+            DacheTextButton(onClick = { onSave(IntegrityWarningSettings(seen = signals)) }) {
                 Text(stringResource(Res.string.action_continue))
             }
         },
         dismissButton = {
-            TextButton(onClick = { onSave(IntegrityWarningSettings(seen = signals, neverShow = true)) }) {
+            DacheTextButton(onClick = { onSave(IntegrityWarningSettings(seen = signals, neverShow = true)) }) {
                 Text(stringResource(Res.string.action_dont_show_again))
             }
         },

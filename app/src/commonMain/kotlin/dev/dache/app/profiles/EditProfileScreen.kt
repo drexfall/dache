@@ -16,13 +16,10 @@ import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -65,6 +62,9 @@ import dev.dache.app.resources.profile_section_alerts
 import dev.dache.app.resources.profile_section_boards
 import dev.dache.app.resources.share_entry_body
 import dev.dache.app.resources.share_title
+import dev.dache.app.ui.components.DacheIconButton
+import dev.dache.app.ui.components.DacheOutlinedButton
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.layout.PageScaffold
 import dev.dache.core.boards.Board
 import dev.dache.core.model.ConnectedAccount
@@ -197,7 +197,7 @@ private fun NameField(
             singleLine = true,
             modifier = Modifier.weight(1f),
         )
-        TextButton(onClick = { onRename(name.trim()) }, enabled = name.isNotBlank() && name.trim() != current) {
+        DacheTextButton(onClick = { onRename(name.trim()) }, enabled = name.isNotBlank() && name.trim() != current) {
             Text(stringResource(Res.string.profile_save))
         }
     }
@@ -228,9 +228,9 @@ private fun PictureField(
         ProfileBadge(profileName(profile), size = 64.dp, picture = profile.uploadedPicture)
         Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedButton(onClick = pick) { Text(stringResource(Res.string.profile_picture_upload)) }
+                DacheOutlinedButton(onClick = pick) { Text(stringResource(Res.string.profile_picture_upload)) }
                 if (profile.picture != null) {
-                    TextButton(onClick = { onPicture(null) }) {
+                    DacheTextButton(onClick = { onPicture(null) }) {
                         Text(stringResource(Res.string.profile_picture_remove))
                     }
                 }
@@ -280,13 +280,13 @@ private fun BoardsSection(
                     },
                     trailingContent = {
                         Row {
-                            IconButton(onClick = { actions.editBoard(board) }) {
+                            DacheIconButton(onClick = { actions.editBoard(board) }) {
                                 Icon(
                                     Icons.Filled.Edit,
                                     contentDescription = stringResource(Res.string.profile_edit_board, board.name),
                                 )
                             }
-                            IconButton(onClick = { pendingDelete = board }, enabled = boards.size > 1) {
+                            DacheIconButton(onClick = { pendingDelete = board }, enabled = boards.size > 1) {
                                 Icon(
                                     Icons.Filled.Delete,
                                     contentDescription = stringResource(Res.string.profile_delete_board, board.name),
@@ -315,13 +315,13 @@ private fun BoardsSection(
             title = { Text(stringResource(Res.string.board_delete_title, board.name)) },
             text = { Text(stringResource(Res.string.board_delete_body)) },
             confirmButton = {
-                TextButton(onClick = {
+                DacheTextButton(onClick = {
                     pendingDelete = null
                     actions.deleteBoard(board)
                 }) { Text(stringResource(Res.string.board_delete)) }
             },
             dismissButton = {
-                TextButton(onClick = { pendingDelete = null }) { Text(stringResource(Res.string.action_cancel)) }
+                DacheTextButton(onClick = { pendingDelete = null }) { Text(stringResource(Res.string.action_cancel)) }
             },
         )
     }

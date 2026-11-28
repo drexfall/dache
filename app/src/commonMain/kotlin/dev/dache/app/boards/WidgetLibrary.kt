@@ -16,13 +16,11 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -35,7 +33,6 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
@@ -63,6 +60,7 @@ import dev.dache.app.resources.editor_library_full
 import dev.dache.app.resources.editor_library_hint
 import dev.dache.app.resources.editor_library_no_match
 import dev.dache.app.resources.editor_library_search
+import dev.dache.app.ui.components.DacheIconButton
 import dev.dache.app.ui.components.ExpandableBody
 import dev.dache.app.ui.components.ExpandableHeader
 import dev.dache.app.ui.theme.LocalChartColors
@@ -284,7 +282,7 @@ private fun LibrarySearch(
                 null
             } else {
                 {
-                    IconButton(onClick = { onChange("") }) {
+                    DacheIconButton(onClick = { onChange("") }) {
                         Icon(Icons.Filled.Close, contentDescription = stringResource(Res.string.editor_library_clear))
                     }
                 }
@@ -324,7 +322,7 @@ private fun LibraryTile(
                         true
                     }
                 },
-        shape = RoundedCornerShape(10.dp),
+        shape = MaterialTheme.shapes.small,
         color = colors.surface,
         border = BorderStroke(1.dp, colors.border),
     ) {
@@ -398,11 +396,10 @@ private fun ChartGlyph(
                 val heights = GLYPH_BARS
                 val bar = w / (heights.size * 2f)
                 heights.forEachIndexed { i, f ->
-                    drawRoundRect(
+                    drawRect(
                         colors.accent,
                         topLeft = Offset(i * bar * 2 + bar / 2, h * (1 - f)),
                         size = Size(bar, h * f),
-                        cornerRadius = CornerRadius(1.5.dp.toPx()),
                     )
                 }
             }
@@ -433,11 +430,10 @@ private fun ChartGlyph(
                 val cell = (w - gap * (cells - 1)) / cells
                 for (row in 0..1) {
                     for (i in 0 until cells) {
-                        drawRoundRect(
+                        drawRect(
                             if (row == 0 && i == GLYPH_STRIP_DOWN_DAY) colors.critical else colors.quiet,
                             topLeft = Offset(i * (cell + gap), row * h / 2),
                             size = Size(cell, h / 2 - gap),
-                            cornerRadius = CornerRadius(1.5.dp.toPx()),
                         )
                     }
                 }

@@ -10,13 +10,13 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.selectable
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
@@ -61,7 +61,7 @@ fun HorizontalBarChart(
                 Modifier
                     .fillMaxWidth()
                     .heightIn(min = 32.dp)
-                    .background(if (isSelected) colors.grid else Color.Transparent, RoundedCornerShape(6.dp))
+                    .background(if (isSelected) colors.grid else Color.Transparent, MaterialTheme.shapes.extraSmall)
                     .selectable(selected = isSelected, role = Role.Button) { onSelect(index.takeUnless { isSelected }) }
                     .clearAndSetSemantics {
                         contentDescription = "${item.label}: ${valueFormatter(item.value)}"
@@ -86,7 +86,7 @@ fun HorizontalBarChart(
                     if (length >
                         0f
                     ) {
-                        drawPath(rightRoundedRect(0f, barTop, length, size.height - barTop, 4.dp.toPx()), color)
+                        drawRect(color, topLeft = Offset(0f, barTop), size = Size(length, size.height - barTop * 2))
                     }
                     val label = textMeasurer.measure(valueFormatter(item.value), valueStyle)
                     drawText(label, topLeft = Offset(length + labelGap, (size.height - label.size.height) / 2f))

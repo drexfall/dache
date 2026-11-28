@@ -6,9 +6,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +29,7 @@ import dev.dache.app.resources.detail_account
 import dev.dache.app.resources.detail_provider
 import dev.dache.app.resources.settings_connection
 import dev.dache.app.resources.settings_token
+import dev.dache.app.ui.components.DacheOutlinedButton
 import dev.dache.app.ui.components.ExternalLinkButton
 import dev.dache.app.ui.layout.PageScaffold
 import dev.dache.core.dashboard.DashboardState
@@ -81,7 +80,7 @@ fun AccountSettingsScreen(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = onCheck, enabled = !check.isChecking) {
+                DacheOutlinedButton(onClick = onCheck, enabled = !check.isChecking) {
                     Text(stringResource(Res.string.action_check_again))
                 }
                 account.providerId.tokenPageUrl?.let { url ->
@@ -99,7 +98,7 @@ private fun SettingsCard(
 ) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = MaterialTheme.colorScheme.surfaceContainerLow,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {

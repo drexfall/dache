@@ -14,7 +14,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.layout.onSizeChanged
@@ -83,11 +82,10 @@ fun UptimeStrip(
             val cell = (size.width - gap * (days.size - 1)) / days.size
             days.forEachIndexed { index, day ->
                 val color = if (day.percent < FULL_UPTIME) colors.critical else colors.quiet
-                drawRoundRect(
+                drawRect(
                     color = if (focus == null || focus == index) color else color.copy(alpha = DIMMED_ALPHA),
                     topLeft = Offset(index * (cell + gap), 0f),
                     size = Size(cell, size.height),
-                    cornerRadius = CornerRadius(2.dp.toPx()),
                 )
             }
         }

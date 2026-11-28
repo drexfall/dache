@@ -9,7 +9,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -26,6 +25,7 @@ import dev.dache.app.resources.open_in
 import dev.dache.app.resources.overview_activity
 import dev.dache.app.service.serviceCards
 import dev.dache.app.status.ProviderStatusCard
+import dev.dache.app.ui.components.DacheIconButton
 import dev.dache.app.ui.components.Dimmed
 import dev.dache.app.ui.components.ExternalLinkButton
 import dev.dache.app.ui.layout.AdaptiveGrid
@@ -65,7 +65,7 @@ fun AccountScreen(
         // Desktop has room in the toolbar; on phones the button gets its own row so the title isn't squeezed.
         actions = {
             if (!compact && dashboardUrl != null) ExternalLinkButton(openLabel, dashboardUrl)
-            IconButton(onClick = { onNavigate(Destination.AccountSettings(account.id)) }) {
+            DacheIconButton(onClick = { onNavigate(Destination.AccountSettings(account.id)) }) {
                 Icon(Icons.Filled.Settings, contentDescription = stringResource(Res.string.action_account_settings))
             }
         },

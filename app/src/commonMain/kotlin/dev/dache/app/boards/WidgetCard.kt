@@ -13,7 +13,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -22,6 +21,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
@@ -275,7 +275,7 @@ internal fun WidgetSurface(content: @Composable () -> Unit) {
     val colors = LocalChartColors.current
     Surface(
         modifier = Modifier.fillMaxSize(),
-        shape = RoundedCornerShape(12.dp),
+        shape = MaterialTheme.shapes.medium,
         color = colors.surface.copy(alpha = colors.surface.alpha * LocalCardOpacity.current),
         border = BorderStroke(1.dp, colors.border),
     ) {
@@ -326,5 +326,5 @@ private val CHART_CHROME = 108.dp
 private val MIN_PLOT_HEIGHT = 40.dp
 internal const val MAX_ITEMS = 8
 
-/** The shape of a widget card, which its frost is clipped to. */
-private val CardShape = RoundedCornerShape(12.dp)
+/** The shape of a widget card, which its frost is clipped to: square, like every card. */
+private val CardShape = RectangleShape

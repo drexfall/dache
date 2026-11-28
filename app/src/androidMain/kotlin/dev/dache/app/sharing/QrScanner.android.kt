@@ -27,9 +27,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -63,6 +61,8 @@ import dev.dache.app.resources.scan_close
 import dev.dache.app.resources.scan_hint
 import dev.dache.app.resources.scan_no_camera
 import dev.dache.app.resources.scan_open_settings
+import dev.dache.app.ui.components.DacheButton
+import dev.dache.app.ui.components.DacheIconButton
 import org.jetbrains.compose.resources.stringResource
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -135,7 +135,7 @@ private fun QrScannerDialog(
                             Modifier.align(Alignment.Center),
                         )
                 }
-                IconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
+                DacheIconButton(onClick = onDismiss, modifier = Modifier.align(Alignment.TopStart).padding(8.dp)) {
                     Icon(Icons.Default.Close, contentDescription = stringResource(Res.string.scan_close))
                 }
             }
@@ -170,10 +170,10 @@ private fun Denied(
     ) {
         if (canAsk) {
             Message(stringResource(Res.string.scan_camera_needed))
-            Button(onClick = onAllow) { Text(stringResource(Res.string.scan_allow)) }
+            DacheButton(onClick = onAllow) { Text(stringResource(Res.string.scan_allow)) }
         } else {
             Message(stringResource(Res.string.scan_camera_denied))
-            Button(onClick = { context.openAppSettings() }) { Text(stringResource(Res.string.scan_open_settings)) }
+            DacheButton(onClick = { context.openAppSettings() }) { Text(stringResource(Res.string.scan_open_settings)) }
         }
     }
 }

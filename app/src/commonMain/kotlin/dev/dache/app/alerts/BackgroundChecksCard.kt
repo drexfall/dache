@@ -16,7 +16,6 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -40,6 +39,7 @@ import dev.dache.app.resources.alerts_interval_hours
 import dev.dache.app.resources.alerts_interval_minutes
 import dev.dache.app.resources.alerts_other_profiles
 import dev.dache.app.resources.alerts_title
+import dev.dache.app.ui.components.DacheOutlinedButton
 import dev.dache.core.alerts.AlertSettings
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
@@ -127,7 +127,7 @@ fun BackgroundChecksCard(
                     color = MaterialTheme.colorScheme.error,
                     style = MaterialTheme.typography.bodySmall,
                 )
-                OutlinedButton(onClick = access::openSettings) {
+                DacheOutlinedButton(onClick = access::openSettings) {
                     Text(stringResource(Res.string.action_open_notification_settings))
                 }
             }

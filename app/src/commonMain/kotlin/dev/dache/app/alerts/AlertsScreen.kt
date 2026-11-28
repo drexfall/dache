@@ -11,7 +11,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -36,6 +35,7 @@ import dev.dache.app.resources.alerts_none_declared
 import dev.dache.app.resources.alerts_notify_when
 import dev.dache.app.resources.alerts_page_title
 import dev.dache.app.resources.alerts_profile
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.components.EmptyState
 import dev.dache.app.ui.layout.PageScaffold
 import dev.dache.core.alerts.AlertSettings
@@ -142,7 +142,7 @@ private fun ProviderCard(
                         category.description?.let { Text(it) }
                         if (blocked) {
                             Text(stringResource(Res.string.alerts_blocked), color = MaterialTheme.colorScheme.error)
-                            TextButton(onClick = { channels?.openSettings(profileId, key) }) {
+                            DacheTextButton(onClick = { channels?.openSettings(profileId, key) }) {
                                 Text(stringResource(Res.string.alerts_category_settings, category.label))
                             }
                         }

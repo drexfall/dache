@@ -14,7 +14,6 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +31,7 @@ import dev.dache.app.resources.preferences_title
 import dev.dache.app.resources.profile_edit
 import dev.dache.app.resources.share_title
 import dev.dache.app.service.pageTitle
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.core.dashboard.DashboardState
 import dev.dache.core.model.ProviderId
 import org.jetbrains.compose.resources.StringResource
@@ -78,7 +78,7 @@ private fun Crumb(
 ) {
     val label = crumbLabel(destination, state)
     val currentText = stringResource(Res.string.breadcrumb_current)
-    TextButton(
+    DacheTextButton(
         onClick = onClick,
         enabled = !current,
         contentPadding = PaddingValues(horizontal = 8.dp),
