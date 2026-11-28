@@ -195,16 +195,21 @@ class WidgetDataTest {
     }
 
     @Test
-    fun costKeepsItsCurrencyOnlyWhenThereIsOne() {
+    fun costNeverAddsUpDifferentCurrencies() {
         val mixed = assertIs<WidgetValue.Series>(value(Widget("w", Datapoint.DAILY_COST)))
-        assertEquals(listOf(1.0, 7.0), mixed.points.map { it.value })
-        assertNull(mixed.currency)
+        // One account in each: the first by code is shown, and the other is named so the widget can say so.
+        assertEquals(listOf(5.0), mixed.points.map { it.value }, "dollars and euros aren't summed")
+        assertEquals("EUR", mixed.currency)
+        assertEquals(setOf("USD"), mixed.otherCurrencies)
+        val stat = assertIs<WidgetValue.Stat>(value(Widget("w", Datapoint.DAILY_COST, WidgetChart.STAT)))
+        assertEquals(setOf("USD"), stat.otherCurrencies)
 
         val euros =
             assertIs<WidgetValue.Series>(
                 value(Widget("w", Datapoint.DAILY_COST, scope = WidgetScope(accountId = "v1"))),
             )
         assertEquals("EUR", euros.currency)
+        assertEquals(emptySet(), euros.otherCurrencies)
     }
 
     @Test

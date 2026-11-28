@@ -56,6 +56,7 @@ import dev.dache.app.resources.editor_category_monitoring
 import dev.dache.app.resources.editor_category_resources
 import dev.dache.app.resources.editor_library
 import dev.dache.app.resources.editor_library_clear
+import dev.dache.app.resources.editor_library_full
 import dev.dache.app.resources.editor_library_hint
 import dev.dache.app.resources.editor_library_no_match
 import dev.dache.app.resources.editor_library_search
@@ -63,6 +64,7 @@ import dev.dache.app.ui.components.DacheIconButton
 import dev.dache.app.ui.components.ExpandableBody
 import dev.dache.app.ui.components.ExpandableHeader
 import dev.dache.app.ui.theme.LocalChartColors
+import dev.dache.core.boards.Board
 import dev.dache.core.boards.Datapoint
 import dev.dache.core.boards.Widget
 import dev.dache.core.boards.WidgetChart
@@ -136,6 +138,14 @@ fun WidgetLibrary(
     val sections = librarySections(query, collapsed)
     val toggle = { key: String -> collapsed = if (key in collapsed) collapsed - key else collapsed + key }
     val noMatch: @Composable () -> Unit = {
+        if (!state.canAdd) {
+            Text(
+                stringResource(Res.string.editor_library_full, Board.MAX_WIDGETS),
+                modifier = Modifier.padding(top = 8.dp),
+                style = MaterialTheme.typography.bodySmall,
+                color = colors.secondaryText,
+            )
+        }
         if (sections.isEmpty()) {
             Text(
                 stringResource(Res.string.editor_library_no_match, query.trim()),
