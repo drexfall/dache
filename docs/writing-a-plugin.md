@@ -1,6 +1,6 @@
 # Writing a plugin
 
-A Dache plugin is one JSON file, a manifest. It names the hosts the plugin may call, says where the token goes, and maps list endpoints onto Dache's models: sites, domains, DNS records, CI runs, servers, workers, monitors, billing, and `service` resources for anything else. Manifests hold no code, so installing one can't run anything on the device. The engine sends only GET requests.
+A dache plugin is one JSON file, a manifest. It names the hosts the plugin may call, says where the token goes, and maps list endpoints onto dache's models: sites, domains, DNS records, CI runs, servers, workers, monitors, billing, and `service` resources for anything else. Manifests hold no code, so installing one can't run anything on the device. The engine sends only GET requests.
 
 [The manifest reference](manifest-reference.md) covers every key. This page is the workflow.
 
@@ -19,7 +19,7 @@ For each list the provider offers:
 1. Pick a `kind`. If none fits, use `service` with an `id` and a plural `label`; it shows with a name, a one-line `detail`, an optional status and dates.
 2. Point `request.url` at the endpoint and `items` at the array in the response (leave it out when the response is the array; use `$` for a single object such as a balance).
 3. Fill `fields` with expressions: a dot path into each item, then pipes. `created_at | date`, `domains.name` (every item's name), `networks.v4.type=public.0.ip_address` (the first public address), `conclusion | default:running`.
-4. A status field needs a `statusMap` from the provider's values to Dache's.
+4. A status field needs a `statusMap` from the provider's values to dache's.
 5. Add `paging` if the list is paged, and `forEach` if the endpoint needs an id from another list (projects per account, records per zone). Fanned-out items carry their parent as `^`.
 
 Name the token permission each request needs in `permission`, exactly as the provider's token screen names it. Connecting shows these as a checklist. Mark a list `optional` when an account can work without it; a token that can't read it then leaves its page empty instead of failing the refresh.
