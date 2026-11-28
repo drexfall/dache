@@ -23,6 +23,7 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
@@ -39,6 +40,7 @@ import dev.dache.app.resources.widget_expires
 import dev.dache.app.resources.widget_more_items
 import dev.dache.app.resources.widget_no_data
 import dev.dache.app.resources.widget_no_items
+import dev.dache.app.resources.widget_one_currency
 import dev.dache.app.resources.widget_range_days
 import dev.dache.app.resources.widget_stat_description
 import dev.dache.app.resources.widget_uptime
@@ -116,7 +118,7 @@ private fun SeriesCard(
     ChartCard(
         modifier = Modifier.fillMaxSize(),
         title = title,
-        subtitle = stringResource(Res.string.widget_range_days, widget.days),
+        subtitle = withCurrencyNote(stringResource(Res.string.widget_range_days, widget.days), value),
         table =
             ChartTable(
                 columns = listOf(stringResource(Res.string.chart_col_day), title),
@@ -161,8 +163,11 @@ private fun StatWidget(
     val description = stringResource(Res.string.widget_stat_description, title, number)
     val subtitle =
         if (widget.datapoint.shape == DatapointShape.SERIES) {
-            "${stringResource(widget.effectiveAggregation.label)} · " +
-                stringResource(Res.string.widget_range_days, widget.days)
+            withCurrencyNote(
+                "${stringResource(widget.effectiveAggregation.label)} · " +
+                    stringResource(Res.string.widget_range_days, widget.days),
+                value,
+            )
         } else {
             null
         }
@@ -253,6 +258,18 @@ private fun ItemRow(
     }
 }
 
+/** [subtitle], and when some accounts bill in other currencies, which one is shown and which are left out. */
+@Composable
+private fun withCurrencyNote(
+    subtitle: String,
+    value: WidgetValue,
+): String {
+    val shown = value.currency
+    if (shown == null || value.otherCurrencies.isEmpty()) return subtitle
+    val note = stringResource(Res.string.widget_one_currency, shown, value.otherCurrencies.sorted().joinToString(", "))
+    return "$subtitle · $note"
+}
+
 @Composable
 internal fun WidgetSurface(content: @Composable () -> Unit) {
     val colors = LocalChartColors.current
@@ -279,13 +296,15 @@ internal fun WidgetTitle(title: String) {
 }
 
 /**
- * Calls [action] when a pointer is held still for the long-press timeout. It watches in the initial pass and
+ * Calls [action] when a finger is held still for the long-press timeout. It watches in the initial pass and
  * consumes nothing, so the charts inside keep their own hover and tap handling.
  */
 private fun Modifier.onLongPress(action: () -> Unit): Modifier =
     pointerInput(action) {
         awaitEachGesture {
             val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+            // Touch only: a mouse held on a chart is someone reading it, and its user has the edit button.
+            if (down.type != PointerType.Touch) return@awaitEachGesture
             val released =
                 withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
                     var lifted = false

@@ -39,6 +39,15 @@ class JsonDirectory(
             .toMap()
     }
 
+    /** The text of every file that's there but doesn't read as [serializer]'s, such as a newer version's. */
+    fun <T> unreadable(serializer: KSerializer<T>): List<String> {
+        if (!fileSystem.exists(dir)) return emptyList()
+        return fileSystem
+            .list(dir)
+            .filter { it.name.endsWith(SUFFIX) && readFile(it, serializer) == null }
+            .mapNotNull { path -> runCatching { fileSystem.read(path) { readUtf8() } }.getOrNull() }
+    }
+
     suspend fun <T> write(
         key: String,
         serializer: KSerializer<T>,
@@ -50,6 +59,13 @@ class JsonDirectory(
         fileSystem.write(tmp) { writeUtf8(json.encodeToString(serializer, value)) }
         fileSystem.atomicMove(tmp, path)
     }
+
+    /** Deletes [key]'s file, if there is one; nothing else. */
+    suspend fun delete(key: String) =
+        withContext(io) {
+            runCatching { fileSystem.delete(fileFor(key), mustExist = false) }
+            Unit
+        }
 
     /** Deletes every file whose key isn't in [keys]. */
     suspend fun keepOnly(keys: Collection<String>) =

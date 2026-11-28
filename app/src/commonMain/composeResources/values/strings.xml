@@ -565,6 +565,7 @@
     <string name="editor_library_search">Search widgets</string>
     <string name="editor_library_clear">Clear search</string>
     <string name="editor_library_no_match">No widgets match “%1$s”.</string>
+    <string name="editor_library_full">This board holds %1$d widgets, its most. Remove one to add another.</string>
     <string name="editor_category_delivery">Delivery</string>
     <string name="editor_category_monitoring">Monitoring</string>
     <string name="editor_category_resources">Resources</string>
@@ -579,6 +580,8 @@
     <string name="context_widget_edit">Edit widget</string>
     <string name="context_widget_duplicate">Duplicate</string>
     <string name="context_widget_remove">Remove widget</string>
+    <string name="widget_remove_title">Remove %1$s?</string>
+    <string name="widget_remove_body">It comes off this board. Add it again from the editor’s library.</string>
     <string name="widget_field_size">Size</string>
     <string name="widget_field_height">Height</string>
     <string name="widget_height_rows">%1$d rows</string>
@@ -601,6 +604,7 @@
     <string name="widget_scope_all">All accounts</string>
     <string name="widget_scope_provider">All %1$s accounts</string>
     <string name="widget_range_days">%1$d days</string>
+    <string name="widget_one_currency">%1$s only, %2$s not added in</string>
     <string name="widget_move_left">Move %1$s left</string>
     <string name="widget_move_right">Move %1$s right</string>
     <string name="widget_move_up">Move %1$s up</string>

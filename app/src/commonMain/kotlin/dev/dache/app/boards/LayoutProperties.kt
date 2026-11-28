@@ -109,7 +109,11 @@ internal fun LayoutFields(
                 stringResource(Res.string.widget_move_up, title),
                 enabled = placement.row > 0,
             ) { move(0, -1) }
-            Nudge(Icons.Filled.KeyboardArrowDown, stringResource(Res.string.widget_move_down, title)) { move(0, 1) }
+            Nudge(
+                Icons.Filled.KeyboardArrowDown,
+                stringResource(Res.string.widget_move_down, title),
+                enabled = placement.row < BoardGrid.MAX_ROW,
+            ) { move(0, 1) }
         }
     }
 }

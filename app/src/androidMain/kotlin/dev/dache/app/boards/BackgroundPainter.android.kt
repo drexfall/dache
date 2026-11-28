@@ -1,8 +1,8 @@
 package dev.dache.app.boards
 
-import android.graphics.BitmapFactory
 import android.graphics.ImageDecoder
 import android.graphics.drawable.AnimatedImageDrawable
+import android.graphics.drawable.BitmapDrawable
 import android.graphics.drawable.Drawable
 import android.os.Build
 import android.os.Handler
@@ -55,7 +55,12 @@ private fun decode(bytes: ByteArray): Painter? =
                         )
                     }
                 }
-            if (drawable is AnimatedImageDrawable) AnimatedPainter(drawable) else stillOf(bytes)
+            when (drawable) {
+                is AnimatedImageDrawable -> AnimatedPainter(drawable)
+                // Already decoded at the size asked for above; decoding again would be at full size.
+                is BitmapDrawable -> BitmapPainter(drawable.bitmap.asImageBitmap())
+                else -> stillOf(bytes)
+            }
         } else {
             stillOf(bytes)
         }
@@ -63,8 +68,8 @@ private fun decode(bytes: ByteArray): Painter? =
         null
     }
 
-private fun stillOf(bytes: ByteArray): Painter? =
-    BitmapFactory.decodeByteArray(bytes, 0, bytes.size)?.asImageBitmap()?.let(::BitmapPainter)
+/** The first frame, decoded no larger than a background needs. */
+private fun stillOf(bytes: ByteArray): Painter? = decodeImage(bytes, MAX_SIDE)?.let(::BitmapPainter)
 
 /** Draws [drawable] and redraws whenever it says its frame changed. */
 private class AnimatedPainter(
@@ -73,28 +78,32 @@ private class AnimatedPainter(
     private var tick by mutableIntStateOf(0)
     private val handler = Handler(Looper.getMainLooper())
 
-    init {
-        drawable.callback =
-            object : Drawable.Callback {
-                override fun invalidateDrawable(who: Drawable) {
-                    tick++
-                }
-
-                override fun scheduleDrawable(
-                    who: Drawable,
-                    what: Runnable,
-                    `when`: Long,
-                ) {
-                    handler.postAtTime(what, `when`)
-                }
-
-                override fun unscheduleDrawable(
-                    who: Drawable,
-                    what: Runnable,
-                ) {
-                    handler.removeCallbacks(what)
-                }
+    // Held here: a drawable keeps only a weak reference to its callback, so without this one it could be
+    // collected and the animation would stop redrawing.
+    private val callback =
+        object : Drawable.Callback {
+            override fun invalidateDrawable(who: Drawable) {
+                tick++
             }
+
+            override fun scheduleDrawable(
+                who: Drawable,
+                what: Runnable,
+                `when`: Long,
+            ) {
+                handler.postAtTime(what, `when`)
+            }
+
+            override fun unscheduleDrawable(
+                who: Drawable,
+                what: Runnable,
+            ) {
+                handler.removeCallbacks(what)
+            }
+        }
+
+    init {
+        drawable.callback = callback
     }
 
     fun start() = drawable.start()

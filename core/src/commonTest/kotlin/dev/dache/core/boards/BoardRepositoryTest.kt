@@ -60,6 +60,23 @@ class BoardRepositoryTest {
         }
 
     @Test
+    fun anImageABoardThisVersionCantReadShowsIsKept() =
+        testScope.runTest {
+            val boards = repository()
+            val ops = boards.create("Ops")
+            val kept = backgrounds.save(byteArrayOf(9))
+            fileSystem.write("/data/boards/from-a-newer-version.json".toPath()) {
+                writeUtf8("""{"id":"x","name":"X","profileId":"default","background":{"image":"$kept"},""")
+                writeUtf8(""""widgets":[{"id":"w","datapoint":"SOMETHING_NEW"}]}""")
+            }
+
+            boards.setBackgroundImage(ops.id, byteArrayOf(1))
+            boards.update(ops.id) { it.copy(background = null) }
+
+            assertContentEquals(byteArrayOf(9), backgrounds.load(kept), "still shown by a board read elsewhere")
+        }
+
+    @Test
     fun anImportedBoardKeepsOnlyABackgroundItCanShow() =
         testScope.runTest {
             val boards = repository()
@@ -89,6 +106,23 @@ class BoardRepositoryTest {
             fileSystem.write("/data/secret".toPath()) { writeUtf8("x") }
 
             assertNull(backgrounds.load("../secret"))
+        }
+
+    @Test
+    fun deletingABoardLeavesFilesThisVersionCantReadAlone() =
+        testScope.runTest {
+            val boards = repository()
+            val ops = boards.create("Ops")
+            val newer = "/data/boards/from-a-newer-version.json".toPath()
+            fileSystem.write(newer) {
+                // A datapoint this version doesn't have, so the file doesn't decode here.
+                writeUtf8("""{"id":"x","name":"X","profileId":"default",""")
+                writeUtf8(""""widgets":[{"id":"w","datapoint":"SOMETHING_NEW"}]}""")
+            }
+
+            assertTrue(boards.delete(ops.id))
+
+            assertTrue(fileSystem.exists(newer), "a board this version can't read isn't deleted with another")
         }
 
     @Test

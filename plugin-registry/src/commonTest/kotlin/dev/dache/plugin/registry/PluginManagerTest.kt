@@ -259,6 +259,42 @@ class PluginManagerTest {
         }
 
     @Test
+    fun awaitingAppliedChoicesMeansTheCatalogHasThem() =
+        runTest {
+            val manager = manager()
+            val netlify =
+                manager.plugins.value
+                    .single { it.id == "netlify" }
+                    .manifest
+                    .providerId()
+
+            // No runCurrent: a refresh started straight after the change would see the old choices.
+            manager.choices.setOn("netlify", false)
+            manager.awaitApplied()
+
+            assertEquals(setOf(netlify), catalog.choices.value.off)
+        }
+
+    @Test
+    fun aDeletedProfilesPluginsAreForgotten() =
+        runTest {
+            val manager = manager()
+            manager.choices.setOn("netlify", false)
+            activeProfile.value = "home"
+            runCurrent()
+            manager.choices.setOn("github", false)
+
+            manager.keepProfiles(setOf("home"))
+
+            assertEquals(
+                setOf("home"),
+                store.state
+                    .first()
+                    .profiles.keys,
+            )
+        }
+
+    @Test
     fun removingAnOverrideBringsTheBundledPluginBack() =
         runTest {
             serve(RegistryFixtures.INDEX_10, RegistryFixtures.INDEX_10_SIG)

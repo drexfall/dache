@@ -50,6 +50,32 @@ class BoardGridTest {
             Placement(4, 0, 40, 99).normalized(),
         )
         assertEquals(BoardGrid.MIN_SPAN, Placement(0, 0, 0, 2).normalized().span)
+        assertEquals(BoardGrid.MAX_ROW, Placement(0, 2_000_000, 3, 2).normalized().row, "no row too far down to draw")
+    }
+
+    @Test
+    fun aBoardKeepsAtMostItsLimitOfWidgetsEachIdOnce() {
+        val board = Board("b", "B", "p")
+        val many = (0..Board.MAX_WIDGETS + 5).map { stat("w$it") }
+
+        val saved = board.withWidgets(listOf(stat("same"), stat("same")) + many)
+
+        assertEquals(Board.MAX_WIDGETS, saved.widgets.size)
+        assertEquals(1, saved.widgets.count { it.id == "same" })
+        val full = board.withWidgets(many)
+        assertEquals(full, full.withWidget(stat("one-more")), "a full board takes no more")
+    }
+
+    @Test
+    fun aCraftedLayoutStaysShortEnoughToDraw() {
+        val widgets = (0 until Board.MAX_WIDGETS).map { stat("w$it") }
+        val tall = widgets.associate { it.id to Placement(0, Int.MAX_VALUE - 1, BoardGrid.COLUMNS, 99) }
+        val board =
+            Board("b", "B", "p").withWidgets(widgets, mapOf(Orientation.LANDSCAPE to tall))
+
+        val rows = BoardGrid.rows(board.layout(Orientation.LANDSCAPE).values)
+
+        assertEquals(BoardGrid.MAX_ROW + Board.MAX_WIDGETS * BoardGrid.MAX_HEIGHT, rows)
     }
 
     @Test

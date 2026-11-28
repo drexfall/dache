@@ -77,5 +77,8 @@ class DataStoreSettingsStoreTest {
             store.setAlertSettings("work", AlertSettings(enabled = false, ci = false))
             assertEquals(AlertSettings(enabled = false, ci = false), store.alertSettings("work").first())
             assertEquals(shared, store.alertSettings("home").first(), "another profile keeps what it had")
+
+            store.keepProfiles(setOf("home"))
+            assertEquals(shared, store.alertSettings("work").first(), "a deleted profile's own settings are gone")
         }
 }

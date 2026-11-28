@@ -9,7 +9,6 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import dev.dache.core.model.IconFormat
 import dev.dache.core.model.ProviderIcon
-import org.jetbrains.compose.resources.decodeToImageBitmap
 import kotlin.math.max
 import kotlin.math.roundToInt
 
@@ -45,6 +44,19 @@ expect fun rememberJsonFileSaver(onSaved: (Boolean) -> Unit): (fileName: String,
 /** [this] encoded as a PNG, or null where it can't be. */
 internal expect fun ImageBitmap.encodeToPng(): ByteArray?
 
+/**
+ * [bytes] decoded no larger than needed for [maxSide] pixels on its longer side, where the platform can decode
+ * at a reduced size, and at full size otherwise. Null when it isn't an image, or when decoding it would take more
+ * than [MAX_DECODED_PIXELS], so a huge or crafted file can't run the app out of memory.
+ */
+internal expect fun decodeImage(
+    bytes: ByteArray,
+    maxSide: Int,
+): ImageBitmap?
+
+/** The most pixels an uploaded image may decode to: a 40 megapixel photo, at four bytes a pixel, is 160 MB. */
+internal const val MAX_DECODED_PIXELS = 40_000_000L
+
 /** The largest file offered as an icon; it's scaled down to [ICON_SIDE] before it's kept. */
 const val MAX_ICON_FILE_BYTES = 8 * 1024 * 1024
 
@@ -56,19 +68,13 @@ private const val ICON_SIDE = 128
  * fit [ICON_SIDE], so a photo straight off a phone fits the store's icon limit. Null when it isn't an image the
  * app can read.
  */
-@Suppress("TooGenericExceptionCaught", "SwallowedException")
 fun iconFromUpload(bytes: ByteArray): ProviderIcon? {
     if (IconFormat.sniff(bytes) == IconFormat.SVG) return ProviderIcon.of(bytes)
-    val image =
-        try {
-            bytes.decodeToImageBitmap()
-        } catch (e: Exception) {
-            null
-        }
-    return image?.scaledToFit(ICON_SIDE)?.encodeToPng()?.let(ProviderIcon::of)
+    return decodeImage(bytes, ICON_SIDE)?.scaledToFit(ICON_SIDE)?.encodeToPng()?.let(ProviderIcon::of)
 }
 
-private fun ImageBitmap.scaledToFit(side: Int): ImageBitmap {
+/** [this] scaled down, keeping its aspect, so its longer side is at most [side] pixels. */
+internal fun ImageBitmap.scaledToFit(side: Int): ImageBitmap {
     val largest = max(width, height)
     if (largest <= side) return this
     val scale = side.toFloat() / largest

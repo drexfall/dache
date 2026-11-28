@@ -28,12 +28,15 @@ data class Placement(
             row < other.bottom &&
             other.row < bottom
 
-    /** This placement made valid: inside the grid's columns, below its top, no smaller or bigger than allowed. */
+    /**
+     * This placement made valid: inside the grid's columns, starting no lower than [BoardGrid.MAX_ROW], no smaller or
+     * bigger than allowed.
+     */
     fun normalized(): Placement {
         val span = span.coerceIn(BoardGrid.MIN_SPAN, BoardGrid.COLUMNS)
         return Placement(
             column = column.coerceIn(0, BoardGrid.COLUMNS - span),
-            row = row.coerceAtLeast(0),
+            row = row.coerceIn(0, BoardGrid.MAX_ROW),
             span = span,
             height = height.coerceIn(BoardGrid.MIN_HEIGHT, BoardGrid.MAX_HEIGHT),
         )
@@ -50,6 +53,12 @@ object BoardGrid {
     const val MIN_SPAN = 2
     const val MIN_HEIGHT = 2
     const val MAX_HEIGHT = 16
+
+    /**
+     * The lowest row a widget may start on. With at most [Board.MAX_WIDGETS] widgets pushed below it, a board stays
+     * short enough to measure, so a crafted board file or shared setup can't ask for a height that crashes it.
+     */
+    const val MAX_ROW = 200
 
     /** How many rows [placements] cover. */
     fun rows(placements: Collection<Placement>): Int = placements.maxOfOrNull { it.bottom } ?: 0
