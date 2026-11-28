@@ -189,6 +189,35 @@ class ConfigSharingTest {
         }
 
     @Test
+    fun replacingTellsAccountsOfTheSameNameApartByTheirSettings() =
+        runBlocking {
+            withTimeout(TIMEOUT) {
+                val eu = mapOf("team" to "eu")
+                val us = mapOf("team" to "us")
+                val container =
+                    testContainer(
+                        listOf(
+                            ConnectedAccount("acc-eu", ProviderId.NETLIFY, "acme", settings = eu),
+                            ConnectedAccount("acc-us", ProviderId.NETLIFY, "acme", settings = us),
+                        ),
+                    )
+
+                container.configSharing.import(
+                    setup.copy(accounts = listOf(SharedAccount("netlify", "acme", settings = us))),
+                    ImportTarget.Existing(Profile.DEFAULT_ID, MergeMode.REPLACE),
+                )
+
+                assertEquals(
+                    listOf("acc-us"),
+                    container.accountRepository.accounts
+                        .first()
+                        .map { it.id },
+                    "the one the setup has stays; its namesake goes",
+                )
+            }
+        }
+
+    @Test
     fun aNewProfileTakesTheNameFromTheOtherDevice() =
         runBlocking {
             withTimeout(TIMEOUT) {

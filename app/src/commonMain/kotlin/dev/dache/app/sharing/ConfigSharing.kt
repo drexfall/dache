@@ -157,7 +157,8 @@ class ConfigSharing(
         checkNotNull(profile) { "That profile is gone." }
         accounts.switchProfile(profile.id)
         val own = accounts.accounts.first().filter { it.profileId == profile.id }
-        val missing = config.accounts.filter { shared -> own.none { it.matches(shared) } }
+        val pairs = pairAccounts(own, config.accounts)
+        val missing = config.accounts.filterIndexed { index, _ -> index !in pairs }
         when (mode) {
             MergeMode.COMBINE -> {
                 // The board list follows the switch a moment later; wait for this profile's.
@@ -170,7 +171,7 @@ class ConfigSharing(
                 config.boards.filter { it.name !in names }.forEach { addBoard(it) }
             }
             MergeMode.REPLACE -> {
-                own.filter { account -> config.accounts.none { account.matches(it) } }.forEach { accounts.remove(it) }
+                own.filter { account -> account !in pairs.values }.forEach { accounts.remove(it) }
                 alerts.setAlertSettings(config.alerts)
                 setPluginChoices(config.plugins)
                 replaceBoards(config.boards)
@@ -220,9 +221,29 @@ class ConfigSharing(
         }
     }
 
-    /** Whether this is the setup's [shared] account: the same provider and the same account there. */
+    /**
+     * Which of [own] is each of [shared], by index: the same provider, name and settings, a pinned certificate
+     * aside. Each account here is the match of one shared account at most, so two with the same name are told
+     * apart by their settings, and a duplicate here isn't kept as the match of another's.
+     */
+    private fun pairAccounts(
+        own: List<ConnectedAccount>,
+        shared: List<SharedAccount>,
+    ): Map<Int, ConnectedAccount> {
+        val free = own.toMutableList()
+        return shared
+            .mapIndexedNotNull { index, account ->
+                free.firstOrNull { it.matches(account) }?.let { match ->
+                    free.remove(match)
+                    index to match
+                }
+            }.toMap()
+    }
+
     private fun ConnectedAccount.matches(shared: SharedAccount) =
-        providerId.id == shared.provider && displayName == shared.displayName
+        providerId.id == shared.provider &&
+            displayName == shared.displayName &&
+            settings.withoutPins() == shared.settings.withoutPins()
 
     /** [shared] as the active profile's boards, in place of the ones it had, or the default one it was given. */
     private suspend fun replaceBoards(shared: List<SharedBoard>) {
