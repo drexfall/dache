@@ -143,7 +143,10 @@ private fun Countdown(waiting: NearbySending.Waiting) {
 private fun secondsUntil(mark: ComparableTimeMark): Int = (-mark.elapsedNow()).inWholeSeconds.toInt().coerceAtLeast(0)
 
 /** [seconds] as m:ss. */
-private fun clock(seconds: Int): String = "${seconds / 60}:${(seconds % 60).toString().padStart(2, '0')}"
+private fun clock(seconds: Int): String =
+    "${seconds / SECONDS_PER_MINUTE}:${(seconds % SECONDS_PER_MINUTE).toString().padStart(2, '0')}"
+
+private const val SECONDS_PER_MINUTE = 60
 
 /** Asks before receiving a nearby link that came from outside the app, naming the device it would fetch from. */
 @Composable

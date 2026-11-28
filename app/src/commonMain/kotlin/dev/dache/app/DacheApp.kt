@@ -219,13 +219,7 @@ private fun DacheContent(
             )
         }
     val actionsViewModel = viewModel { actionsViewModel(container, platform.lockAuthenticator) }
-    // Asks for the device lock before something that hands over the user's access, where there is a lock.
-    val confirmWithLock: (suspend () -> Boolean)? =
-        remember(platform.lockAuthenticator) {
-            platform.lockAuthenticator?.takeIf { it.isAvailable() }?.let { lock ->
-                suspend { container.appLock.confirm(lock::authenticate) }
-            }
-        }
+    val confirmWithLock = rememberLockConfirm(container, platform.lockAuthenticator)
     val profilesViewModel = viewModel { ProfilesViewModel(container.accountRepository) { container.deleteProfile(it) } }
     val profiles by profilesViewModel.profiles.collectAsStateWithLifecycle()
     val boardsViewModel = viewModel { BoardsViewModel(container.boardRepository) }
@@ -252,11 +246,7 @@ private fun DacheContent(
         accountsViewModel.connected.collect { open(Destination.Account(it.id)) }
     }
     LaunchedEffect(Unit) { container.updatePluginsInBackground() }
-    // A nearby link opened from outside goes to the sharing page, which asks before receiving it.
-    val incomingLink by container.incomingLinks.pending.collectAsStateWithLifecycle()
-    LaunchedEffect(incomingLink) {
-        if (incomingLink != null && stack.current != Destination.ShareProfile) open(Destination.ShareProfile)
-    }
+    OpenSharingForIncomingLinks(container, stackState)
     // A removed account's pages have nothing left to show.
     LaunchedEffect(state.accounts, state.accountsLoaded) {
         if (state.accountsLoaded) stack = stack.keepingAccounts(state.accounts.map { it.id })

@@ -31,8 +31,8 @@ expect fun rememberSetupFileOpener(onOpened: (String?) -> Unit): () -> Unit
 expect fun rememberSetupFileSaver(onSaved: (Boolean) -> Unit): (fileName: String, text: String) -> Unit
 
 /**
- * Returns a function that scans a QR code, with the camera on a phone, otherwise from a picture of one, and passes what it says to [onScanned], or null when no code could be read. Nothing is called
- * when the user cancels.
+ * Returns a function that scans a QR code, with the camera on a phone, otherwise from a picture of one, and passes
+ * what it says to [onScanned], or null when no code could be read. Nothing is called when the user cancels.
  */
 @Composable
 expect fun rememberQrScanner(onScanned: (String?) -> Unit): () -> Unit

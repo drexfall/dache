@@ -78,6 +78,7 @@ data class AccountsUiState(
     val addAccount: AddAccountState? = null,
 )
 
+@Suppress("TooManyFunctions")
 class AccountsViewModel(
     private val accounts: AccountRepository,
     private val dashboard: DashboardRepository,

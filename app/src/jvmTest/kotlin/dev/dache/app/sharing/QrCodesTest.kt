@@ -16,12 +16,10 @@ class QrCodesTest {
         val side = code.size * scale + margin * 2
         val width = side + 100
         val pixels = ByteArray(width * side) { WHITE }
-        for (y in 0 until code.size) {
-            for (x in 0 until code.size) {
-                if (!code[x, y]) continue
-                for (dy in 0 until scale) {
-                    for (dx in 0 until scale) pixels[(margin + y * scale + dy) * width + margin + x * scale + dx] = 0
-                }
+        // Each pixel takes its module's colour: dark where the code has one.
+        for (py in 0 until code.size * scale) {
+            for (px in 0 until code.size * scale) {
+                if (code[px / scale, py / scale]) pixels[(margin + py) * width + margin + px] = 0
             }
         }
         return Triple(pixels, width, side)

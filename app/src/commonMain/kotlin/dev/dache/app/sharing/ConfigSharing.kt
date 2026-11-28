@@ -57,6 +57,7 @@ data class ImportResult(
  * one as an [ImportTarget] says, and switches to it. [defaultName] is what a profile without a name of its own is
  * shown as, so a setup carries the name the other device saw.
  */
+@Suppress("TooManyFunctions")
 class ConfigSharing(
     private val accounts: AccountRepository,
     private val vault: TokenVault,

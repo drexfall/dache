@@ -99,18 +99,8 @@ internal fun SharingPage(
                 message = getString(Res.string.share_unreadable)
                 return@launch
             }
-            val trimmed = text.trim()
-            val parsed =
-                when {
-                    isNearbyLink(trimmed) -> {
-                        // Reaching the other device can take a few seconds.
-                        message = getString(Res.string.nearby_receiving)
-                        receiveNearby(trimmed)
-                            .mapCatching { ProfileConfigCodec.fromText(it.decodeToString()).getOrThrow() }
-                    }
-                    trimmed.startsWith("{") -> ProfileConfigCodec.fromJson(trimmed)
-                    else -> ProfileConfigCodec.fromText(trimmed)
-                }
+            // Reaching the other device can take a few seconds.
+            val parsed = readSetup(text.trim()) { message = getString(Res.string.nearby_receiving) }
             parsed.fold(
                 onSuccess = {
                     message = null
@@ -265,4 +255,18 @@ internal suspend fun tokenSwitch(
         confirmWithLock == null -> TokenSwitch.ASK
         confirmWithLock() -> TokenSwitch.ON
         else -> TokenSwitch.REFUSED
+    }
+
+/** The setup in [text]: a nearby link to fetch, after [onReceiving], a file's JSON, or a code's text. */
+private suspend fun readSetup(
+    text: String,
+    onReceiving: suspend () -> Unit,
+): Result<ProfileConfig> =
+    when {
+        isNearbyLink(text) -> {
+            onReceiving()
+            receiveNearby(text).mapCatching { ProfileConfigCodec.fromText(it.decodeToString()).getOrThrow() }
+        }
+        text.startsWith("{") -> ProfileConfigCodec.fromJson(text)
+        else -> ProfileConfigCodec.fromText(text)
     }
