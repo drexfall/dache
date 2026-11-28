@@ -23,6 +23,7 @@ import dev.dache.core.account.InMemoryProfileStore
 import dev.dache.core.actions.WriteLog
 import dev.dache.core.actions.WriteLogEntry
 import dev.dache.core.alerts.AlertSettings
+import dev.dache.core.alerts.ProfileAlertState
 import dev.dache.core.alerts.ProfileAlertStore
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.security.TokenKey
@@ -65,10 +66,13 @@ fun TestHost(
 
 class InMemoryAlertStore : ProfileAlertStore {
     private val settings = MutableStateFlow(mapOf<String, AlertSettings>())
-    private var reported: Set<String>? = null
+    private var states = emptyMap<String, ProfileAlertState>()
 
     override fun alertSettings(profileId: String): Flow<AlertSettings> =
         settings.map { it[profileId] ?: AlertSettings() }
+
+    override fun alertSettings(profileIds: Collection<String>): Flow<Map<String, AlertSettings>> =
+        settings.map { own -> profileIds.associateWith { own[it] ?: AlertSettings() } }
 
     override suspend fun setAlertSettings(
         profileId: String,
@@ -77,10 +81,10 @@ class InMemoryAlertStore : ProfileAlertStore {
         this.settings.update { it + (profileId to settings) }
     }
 
-    override suspend fun reportedAlerts(): Set<String>? = reported
+    override suspend fun alertStates(): Map<String, ProfileAlertState> = states
 
-    override suspend fun setReportedAlerts(keys: Set<String>) {
-        reported = keys
+    override suspend fun setAlertStates(states: Map<String, ProfileAlertState>) {
+        this.states = states
     }
 }
 

@@ -2,6 +2,7 @@ package dev.dache.plugin.registry
 
 import dev.dache.core.model.Profile
 import dev.dache.core.provider.DevOpsProvider
+import dev.dache.core.provider.ProfileProviders
 import dev.dache.core.provider.ProviderCatalog
 import dev.dache.core.provider.ProviderChoices
 import dev.dache.plugin.api.AuthSpec
@@ -141,12 +142,39 @@ class PluginManager(
     }
 
     private fun apply(profile: ProfilePlugins) {
+        val plugins = pluginsOf(profile)
+        effective.value = plugins
+        val providers = providersOf(plugins, profile)
+        catalog.replace(providers.providers, providers.choices)
+        applied.value = profile
+    }
+
+    /**
+     * Profile [profileId]'s providers and choices, as its own plugins make them, to check it in the background while
+     * another is shown. The active profile's are the catalog's own.
+     */
+    suspend fun providersFor(profileId: String): ProfileProviders {
+        if (profileId == this.profileId.first()) {
+            awaitApplied()
+            return ProfileProviders(catalog.providers.value, catalog.choices.value)
+        }
+        val profile = store.state.first().of(profileId)
+        return providersOf(pluginsOf(profile), profile)
+    }
+
+    /** The bundled plugins, with those [profile] installed in place of any with the same id, by name. */
+    private fun pluginsOf(profile: ProfilePlugins): List<Plugin> {
         val installed = profile.installed.mapNotNull { stored -> stored.toPlugin() }
         val byId = bundled.associate { it.id to Plugin(it, PluginSource.BUNDLED) } + installed.associateBy { it.id }
-        val plugins = byId.values.sortedBy { it.manifest.name.lowercase() }
-        effective.value = plugins
+        return byId.values.sortedBy { it.manifest.name.lowercase() }
+    }
+
+    private fun providersOf(
+        plugins: List<Plugin>,
+        profile: ProfilePlugins,
+    ): ProfileProviders {
         val providerIds = plugins.associate { it.id to it.manifest.providerId() }
-        catalog.replace(
+        return ProfileProviders(
             plugins.associate { plugin -> plugin.manifest.providerId() to providerFor(plugin.manifest) },
             ProviderChoices(
                 off = profile.off.mapNotNull { providerIds[it] }.toSet(),
@@ -157,7 +185,6 @@ class PluginManager(
                         }.toMap(),
             ),
         )
-        applied.value = profile
     }
 
     /** Fetches the signed index. A failure leaves installed plugins as they are. */

@@ -57,7 +57,7 @@ Each resource, nested request and the validate request can name the token `permi
 
 ## Alerts
 
-`alerts` lists what background checks can notify about. Each alert is a category users switch on and off per profile on the Notifications & alerts page. On Android each one is also a notification category, under a group for the profile, so the system settings can silence it or change its sound. Alerts need `"manifestVersion": 2`; manifests without them can stay on version 1.
+`alerts` lists what background checks can notify about. Each alert is a category users switch on and off per profile on the Alerts page, reached from Edit profile. On Android each one is also a notification category, under a group for the profile, so the system settings can silence it or change its sound. Alerts need `"manifestVersion": 2`; manifests without them can stay on version 1.
 
 ```json
 "alerts": [

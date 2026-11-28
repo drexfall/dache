@@ -18,7 +18,7 @@ class NotifySendNotifier(
         hideDetails: Boolean,
     ) {
         alerts.forEach { alert ->
-            val title = if (hideDetails) genericTitle(alert.kind) else alert.title
+            val title = notificationTitle(alert, hideDetails)
             val body = if (hideDetails) "" else alert.body
             runner.run(listOf("notify-send", "--app-name=dache", "--icon=dialog-warning", title, body))
         }

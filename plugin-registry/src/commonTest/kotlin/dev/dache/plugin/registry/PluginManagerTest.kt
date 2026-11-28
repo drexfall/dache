@@ -231,6 +231,38 @@ class PluginManagerTest {
         }
 
     @Test
+    fun anotherProfilesProvidersAreItsOwnAndLeaveTheCatalogAlone() =
+        runTest {
+            val manager = manager()
+            manager.setAllowSideload(true)
+            manager.install(manager.prepareSideload(RegistryFixtures.EXAMPLE_0_1_0).getOrThrow())
+            manager.choices.setOn("netlify", false)
+            runCurrent()
+            val example =
+                manager.plugins.value
+                    .single { it.id == "example" }
+                    .manifest
+                    .providerId()
+            val netlify =
+                manager.plugins.value
+                    .single { it.id == "netlify" }
+                    .manifest
+                    .providerId()
+            val shown = catalog.providers.value
+
+            // Work is active; home never installed the example plugin nor turned anything off.
+            val home = manager.providersFor("home")
+
+            assertNull(home[example], "home doesn't have work's plugin")
+            assertEquals(emptySet(), home.choices.off)
+            assertNotNull(home[netlify])
+            assertEquals(shown, catalog.providers.value, "the catalog still holds the active profile's")
+            val work = manager.providersFor("work")
+            assertNotNull(work[example])
+            assertEquals(setOf(netlify), work.choices.off)
+        }
+
+    @Test
     fun turnedOffPluginsAndHiddenPagesReachTheCatalogForTheirProfileOnly() =
         runTest {
             val manager = manager()

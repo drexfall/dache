@@ -12,10 +12,12 @@ import dev.dache.core.account.ProfileStore
 import dev.dache.core.actions.ActionService
 import dev.dache.core.actions.WriteLog
 import dev.dache.core.alerts.ActiveProfileAlertStore
+import dev.dache.core.alerts.AlertSchedule
 import dev.dache.core.alerts.AlertSettings
 import dev.dache.core.alerts.AlertStore
 import dev.dache.core.alerts.BackgroundCheck
 import dev.dache.core.alerts.ProfileAlertStore
+import dev.dache.core.alerts.schedule
 import dev.dache.core.boards.BackgroundStore
 import dev.dache.core.boards.BoardRepository
 import dev.dache.core.boards.BoardStore
@@ -38,6 +40,7 @@ import dev.dache.plugin.runtime.http.createPluginHttpClient
 import dev.dache.plugin.runtime.providerFor
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -135,7 +138,17 @@ class AppContainer(
     /** Nearby links opened from outside the app, waiting for the sharing page to confirm them. */
     val incomingLinks = IncomingLinks()
 
-    val backgroundCheck = BackgroundCheck(dashboardRepository, alertStore)
+    /** Checks every profile that has background checks on, each with its own plugins. */
+    val backgroundCheck =
+        BackgroundCheck(dashboardRepository, accountRepository, profileAlerts, providersFor = plugins::providersFor)
+
+    /** How often the platform has to run background checks, for every profile that has them on. */
+    val alertSchedule: Flow<AlertSchedule> = profileAlerts.schedule(accountRepository.profiles)
+
+    /** Each profile's alert settings, as the pages listing several profiles show them. */
+    fun alertSettings(profileIds: Collection<String>): Flow<Map<String, AlertSettings>> =
+        profileAlerts.alertSettings(profileIds)
+
     val actionService = ActionService(accountRepository, dashboardRepository, writeLog)
 
     /** Process-wide, so the lock outlives the activity and covers every way back into the app. */

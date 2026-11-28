@@ -4,6 +4,7 @@ import dev.dache.app.sharing.ProfileConfig
 import dev.dache.app.sharing.ProfileConfigCodec
 import dev.dache.app.sharing.SharedAccount
 import dev.dache.app.sharing.SharedBoard
+import dev.dache.core.alerts.AlertSettings
 import dev.dache.core.boards.BoardBackground
 import dev.dache.core.boards.Datapoint
 import dev.dache.core.boards.Orientation
@@ -60,6 +61,19 @@ class ProfileConfigCodecTest {
             "widgets keep their frost",
         )
         assertEquals(null, small.accounts.single().token)
+    }
+
+    @Test
+    fun aSetupSharedBeforeAlertCategoriesKeepsItsAlerts() {
+        // Alerts as setups wrote them with a switch per kind.
+        val text = """{"name":"Work","alerts":{"enabled":true,"intervalMinutes":60,"deploys":false}}"""
+
+        val alerts = ProfileConfigCodec.fromJson(text).getOrThrow().alerts
+
+        assertEquals(
+            AlertSettings(enabled = true, intervalMinutes = 60, overrides = mapOf("*/deployFailed" to false)),
+            alerts,
+        )
     }
 
     @Test

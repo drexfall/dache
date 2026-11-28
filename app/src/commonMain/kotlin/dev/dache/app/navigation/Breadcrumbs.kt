@@ -25,6 +25,7 @@ import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.breadcrumb_current
 import dev.dache.app.resources.breadcrumb_settings
+import dev.dache.app.resources.nav_alerts
 import dev.dache.app.resources.nav_boards_header
 import dev.dache.app.resources.nav_plugins
 import dev.dache.app.resources.preferences_title
@@ -105,7 +106,7 @@ private fun crumbLabel(
     state: DashboardState,
 ): String =
     when (destination) {
-        Destination.EditProfile, Destination.Preferences, Destination.ShareProfile ->
+        Destination.EditProfile, Destination.Preferences, Destination.ShareProfile, Destination.Alerts ->
             stringResource(PAGE_TITLES.getValue(destination))
         Destination.Plugins, is Destination.PluginSettings -> pluginCrumb(destination, state)
         is Destination.Account ->
@@ -157,4 +158,5 @@ private val PAGE_TITLES =
         Destination.EditProfile to Res.string.profile_edit,
         Destination.Preferences to Res.string.preferences_title,
         Destination.ShareProfile to Res.string.share_title,
+        Destination.Alerts to Res.string.nav_alerts,
     )

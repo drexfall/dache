@@ -52,3 +52,14 @@ class ProviderCatalog(
         loaded.first { it }
     }
 }
+
+/**
+ * One profile's providers and [choices], to refresh it while another profile is shown: its own plugins, which may
+ * differ from the active profile's.
+ */
+class ProfileProviders(
+    val providers: Map<ProviderId, DevOpsProvider>,
+    val choices: ProviderChoices = ProviderChoices(),
+) {
+    operator fun get(id: ProviderId): DevOpsProvider? = providers[id]
+}

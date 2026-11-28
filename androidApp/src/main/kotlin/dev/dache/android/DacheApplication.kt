@@ -5,8 +5,8 @@ import android.content.pm.ApplicationInfo
 import androidx.lifecycle.DefaultLifecycleObserver
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.ProcessLifecycleOwner
-import dev.dache.android.alerts.AlertNotifier
 import dev.dache.android.alerts.BackgroundChecks
+import dev.dache.android.alerts.NotificationCategories
 import dev.dache.android.widget.DacheWidgets
 import dev.dache.app.AppContainer
 import dev.dache.app.AppStores
@@ -23,8 +23,10 @@ import dev.dache.plugin.runtime.RequestLogger
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import okio.FileSystem
@@ -59,6 +61,27 @@ class DacheApplication : Application() {
         )
     }
 
+    /**
+     * Creates and deletes notification channels so they match what each profile alerts on, with the categories its
+     * own plugins declare.
+     */
+    suspend fun syncNotificationCategories() {
+        val repository = container.accountRepository
+        val profiles = repository.profiles.first().all
+        val settings = container.alertSettings(profiles.map { it.id }).first()
+        val providers =
+            profiles.filter { settings[it.id]?.enabled == true }.associate {
+                it.id to
+                    container.plugins.providersFor(it.id)
+            }
+        NotificationCategories(this).sync(
+            profiles = profiles,
+            accounts = repository.accounts.first(),
+            settings = settings,
+            categories = { profileId, provider -> providers[profileId]?.get(provider)?.alertCategories.orEmpty() },
+        )
+    }
+
     private fun isDebuggable() = applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE != 0
 
     override fun onCreate() {
@@ -71,12 +94,19 @@ class DacheApplication : Application() {
                 override fun onStop(owner: LifecycleOwner) = container.appLock.onBackground()
             },
         )
-        AlertNotifier.createChannel(this)
+        // Keep Android's notification categories in step with each profile's alerts, accounts and plugins.
+        appScope.launch {
+            combine(
+                container.alertStore.alertSettings,
+                container.alertSchedule,
+                container.accountRepository.profiles,
+                container.accountRepository.accounts,
+                container.accountRepository.catalog.providers,
+            ) { _, _, _, _, _ -> }.collect { syncNotificationCategories() }
+        }
         // Keep WorkManager's schedule in step with the background check settings.
         appScope.launch {
-            container.alertStore.alertSettings
-                .distinctUntilChanged()
-                .collect { BackgroundChecks.schedule(this@DacheApplication, it) }
+            container.alertSchedule.collect { BackgroundChecks.schedule(this@DacheApplication, it) }
         }
         // Push fresh data to home-screen widgets whenever the dashboard changes.
         appScope.launch {

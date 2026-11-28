@@ -1,6 +1,6 @@
 package dev.dache.app.desktop
 
-import dev.dache.core.alerts.AlertSettings
+import dev.dache.core.alerts.AlertSchedule
 import java.io.File
 import java.io.IOException
 import java.util.concurrent.TimeUnit
@@ -27,11 +27,11 @@ fun interface CommandRunner {
 }
 
 /**
- * Background checks on Linux: a systemd user timer that runs `dache --check` every [AlertSettings.intervalMinutes].
+ * Background checks on Linux: a systemd user timer that runs `dache --check` every [AlertSchedule.intervalMinutes].
  * [apply] writes and enables the units while checks are on, and disables and deletes them when they're off.
  * [launcher] is the command that starts dache, from [currentLauncher]. The service has no network ordering:
  * `network-online.target` isn't reachable from a user unit, so a check that runs before the network is up simply
- * fails that account and the next run, [AlertSettings.intervalMinutes] later, reports what it finds.
+ * fails that account and the next run, [AlertSchedule.intervalMinutes] later, reports what it finds.
  */
 class SystemdTimer(
     private val unitDir: File = File(System.getProperty("user.home"), ".config/systemd/user"),
@@ -42,8 +42,8 @@ class SystemdTimer(
     private val timer = File(unitDir, "$NAME.timer")
 
     /** Null when the system agrees, else what went wrong, to show under the setting. */
-    override fun apply(settings: AlertSettings): String? =
-        if (settings.enabled) install(settings.intervalMinutes) else uninstall()
+    override fun apply(schedule: AlertSchedule): String? =
+        if (schedule.enabled) install(schedule.intervalMinutes) else uninstall()
 
     private fun install(minutes: Int): String? {
         unitDir.mkdirs()

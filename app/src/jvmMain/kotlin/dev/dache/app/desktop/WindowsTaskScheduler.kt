@@ -1,11 +1,11 @@
 package dev.dache.app.desktop
 
-import dev.dache.core.alerts.AlertSettings
+import dev.dache.core.alerts.AlertSchedule
 import java.io.File
 
 /**
  * Background checks on Windows: a Task Scheduler task that runs `Dache.exe --check` every
- * [AlertSettings.intervalMinutes] for the signed-in user, only while there's a network. The task is
+ * [AlertSchedule.intervalMinutes] for the signed-in user, only while there's a network. The task is
  * registered from XML, which keeps paths with spaces intact where `schtasks /TR` quoting wouldn't.
  */
 class WindowsTaskScheduler(
@@ -13,8 +13,8 @@ class WindowsTaskScheduler(
     private val runner: CommandRunner = CommandRunner.System,
     private val tempDir: File = File(System.getProperty("java.io.tmpdir")),
 ) : BackgroundScheduler {
-    override fun apply(settings: AlertSettings): String? =
-        if (settings.enabled) install(settings.intervalMinutes) else uninstall()
+    override fun apply(schedule: AlertSchedule): String? =
+        if (schedule.enabled) install(schedule.intervalMinutes) else uninstall()
 
     private fun install(minutes: Int): String? {
         val file = File.createTempFile("dache-task", ".xml", tempDir)
