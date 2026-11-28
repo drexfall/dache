@@ -157,6 +157,7 @@
     <string name="action_add_account">Add account</string>
     <string name="action_connect">Connect</string>
     <string name="action_cancel">Cancel</string>
+    <string name="action_ok">OK</string>
     <string name="action_remove">Remove</string>
     <string name="action_create_token">Create a %1$s token</string>
 
@@ -411,10 +412,12 @@
     <!-- Boards -->
     <string name="nav_boards_header">Boards</string>
     <string name="nav_new_board">New board</string>
+    <string name="nav_import_board">Import board</string>
+    <string name="board_import_failed_title">Couldn’t import that file</string>
+    <string name="board_import_failed_body">It isn’t a board file, or it couldn’t be read. Board files are the JSON the editor’s download button saves.</string>
     <string name="board_default_name">Board %1$d</string>
     <string name="board_home_name">Overview</string>
     <string name="board_edit">Edit</string>
-    <string name="board_done">Done</string>
     <string name="board_customize">Name and icon</string>
     <string name="board_customize_title">Name and icon</string>
     <string name="board_icon_label">Icon</string>
@@ -449,8 +452,15 @@
     <string name="board_open_editor">Edit board</string>
     <string name="editor_title">Editing %1$s</string>
     <string name="editor_close">Done editing</string>
+    <string name="editor_save">Save and close</string>
+    <string name="editor_download">Download board as JSON</string>
+    <string name="editor_downloaded">Board saved to a file.</string>
+    <string name="editor_download_failed">Couldn’t write the board to that file.</string>
     <string name="editor_library">Widgets</string>
-    <string name="editor_library_hint">Drag a widget onto the board, or tap it to add it at the end.</string>
+    <string name="editor_library_hint">Drag a widget onto the board, or tap it to add it in the first free spot.</string>
+    <string name="editor_library_search">Search widgets</string>
+    <string name="editor_library_clear">Clear search</string>
+    <string name="editor_library_no_match">No widgets match “%1$s”.</string>
     <string name="editor_category_delivery">Delivery</string>
     <string name="editor_category_monitoring">Monitoring</string>
     <string name="editor_category_resources">Resources</string>
@@ -465,16 +475,14 @@
     <string name="context_widget_edit">Edit widget</string>
     <string name="context_widget_duplicate">Duplicate</string>
     <string name="context_widget_remove">Remove widget</string>
-    <string name="context_move_earlier">Move earlier</string>
-    <string name="context_move_later">Move later</string>
     <string name="widget_field_size">Size</string>
     <string name="widget_field_height">Height</string>
     <string name="widget_height_rows">%1$d rows</string>
     <string name="widget_shorter">Make %1$s shorter</string>
     <string name="widget_taller">Make %1$s taller</string>
     <string name="widget_field_position">Position</string>
-    <string name="widget_position_earlier">Earlier</string>
-    <string name="widget_position_later">Later</string>
+    <string name="widget_layout_landscape">Size and position are for the landscape layout. Rotate the device, or make the window taller than it is wide, to arrange the portrait one.</string>
+    <string name="widget_layout_portrait">Size and position are for the portrait layout. Rotate the device, or make the window wider than it is tall, to arrange the landscape one.</string>
     <string name="widget_save">Save</string>
     <string name="widget_field_chart">Show as</string>
     <string name="widget_field_scope">Accounts</string>
@@ -487,8 +495,10 @@
     <string name="widget_scope_all">All accounts</string>
     <string name="widget_scope_provider">All %1$s accounts</string>
     <string name="widget_range_days">%1$d days</string>
-    <string name="widget_move_earlier">Move %1$s earlier</string>
-    <string name="widget_move_later">Move %1$s later</string>
+    <string name="widget_move_left">Move %1$s left</string>
+    <string name="widget_move_right">Move %1$s right</string>
+    <string name="widget_move_up">Move %1$s up</string>
+    <string name="widget_move_down">Move %1$s down</string>
     <string name="widget_narrower">Make %1$s narrower</string>
     <string name="widget_wider">Make %1$s wider</string>
     <string name="widget_remove">Remove %1$s</string>

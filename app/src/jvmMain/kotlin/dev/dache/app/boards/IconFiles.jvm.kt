@@ -40,5 +40,55 @@ actual fun rememberImageFilePicker(
     }
 }
 
+@Composable
+actual fun rememberJsonFileOpener(
+    maxBytes: Int,
+    onOpened: (String?) -> Unit,
+): () -> Unit {
+    val callback = rememberUpdatedState(onOpened)
+    return remember(maxBytes) {
+        {
+            val dialog = FileDialog(null as Frame?, "Import a board", FileDialog.LOAD)
+            dialog.setFilenameFilter { _, name -> name.endsWith(".json", ignoreCase = true) }
+            dialog.isVisible = true
+            val name = dialog.file
+            if (name != null) {
+                val text =
+                    try {
+                        File(dialog.directory, name).takeIf { it.length() <= maxBytes }?.readText()
+                    } catch (_: IOException) {
+                        null
+                    }
+                callback.value(text)
+            }
+        }
+    }
+}
+
+@Composable
+actual fun rememberJsonFileSaver(onSaved: (Boolean) -> Unit): (fileName: String, text: String) -> Unit {
+    val callback = rememberUpdatedState(onSaved)
+    return remember {
+        { fileName, text ->
+            val dialog = FileDialog(null as Frame?, "Save the board", FileDialog.SAVE)
+            dialog.file = fileName
+            dialog.isVisible = true
+            val name = dialog.file
+            if (name != null) {
+                // Some platforms' dialogs drop the extension the suggestion had.
+                val file = File(dialog.directory, if (name.contains('.')) name else "$name.json")
+                val written =
+                    try {
+                        file.writeText(text)
+                        true
+                    } catch (_: IOException) {
+                        false
+                    }
+                callback.value(written)
+            }
+        }
+    }
+}
+
 internal actual fun ImageBitmap.encodeToPng(): ByteArray? =
     Image.makeFromBitmap(asSkiaBitmap()).encodeToData(EncodedImageFormat.PNG)?.bytes

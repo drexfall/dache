@@ -270,13 +270,11 @@ class WidgetDataTest {
                 title = "  x  ",
                 aggregation = Aggregation.MAX,
                 days = 3,
-                span = 9,
             ).normalized()
 
         assertEquals(WidgetChart.STAT, odd.chart)
         assertEquals("x", odd.title)
         assertNull(odd.aggregation)
         assertEquals(Widget.DEFAULT_DAYS, odd.days)
-        assertEquals(Widget.MAX_SPAN, odd.span)
     }
 }
