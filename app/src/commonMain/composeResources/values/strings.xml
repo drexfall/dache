@@ -455,6 +455,7 @@
     <string name="editor_library_search">Search widgets</string>
     <string name="editor_library_clear">Clear search</string>
     <string name="editor_library_no_match">No widgets match “%1$s”.</string>
+    <string name="editor_library_full">This board holds %1$d widgets, its most. Remove one to add another.</string>
     <string name="editor_category_delivery">Delivery</string>
     <string name="editor_category_monitoring">Monitoring</string>
     <string name="editor_category_resources">Resources</string>

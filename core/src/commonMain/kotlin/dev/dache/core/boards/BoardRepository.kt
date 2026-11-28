@@ -76,7 +76,8 @@ class BoardRepository(
     private val defaultName: suspend () -> String = { DEFAULT_NAME },
     private val newId: () -> String = ::randomBoardId,
 ) {
-    private val all = MutableStateFlow(store.load().map { it.copy(widgets = it.widgets.map(Widget::normalized)) })
+    // Made valid as they load, so a file edited by hand, or from a newer version, can always be drawn.
+    private val all = MutableStateFlow(store.load().map { it.withWidgets(it.widgets) })
     private val lock = Mutex()
 
     val boards: StateFlow<List<Board>?> =
