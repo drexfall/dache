@@ -89,7 +89,7 @@ object ProfileConfigCodec {
     /** [text] as a setup; fails on anything else, and on a format newer than this version reads. */
     fun fromJson(text: String): Result<ProfileConfig> =
         runCatching { json.decodeFromString(ProfileConfig.serializer(), text) }.mapCatching {
-            require(it.format <= ProfileConfig.FORMAT) { "This setup was made by a newer version of Dache." }
+            require(it.format <= ProfileConfig.FORMAT) { "This setup was made by a newer version of dache." }
             it
         }
 
@@ -99,7 +99,7 @@ object ProfileConfigCodec {
     fun fromText(text: String): Result<ProfileConfig> =
         runCatching {
             val body = text.trim()
-            require(body.startsWith(PREFIX)) { "That isn't a Dache setup." }
+            require(body.startsWith(PREFIX)) { "That isn't a dache setup." }
             inflate(base64.decode(body.removePrefix(PREFIX)), MAX_SETUP_BYTES).decodeToString()
         }.mapCatching { fromJson(it).getOrThrow() }
 

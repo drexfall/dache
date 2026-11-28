@@ -19,7 +19,7 @@ interface NearbyOffer {
 
 /**
  * What a nearby link starts with: a URI scheme, so a camera app that scans the code, or a tap on the link, can open
- * Dache with it.
+ * dache with it.
  */
 const val NEARBY_PREFIX = "dache-nearby:"
 

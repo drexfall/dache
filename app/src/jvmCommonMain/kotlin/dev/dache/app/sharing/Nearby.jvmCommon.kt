@@ -19,7 +19,7 @@ import java.net.Socket
 import java.net.SocketTimeoutException
 import java.security.MessageDigest
 
-// A plain TCP exchange, not HTTP: both ends are Dache, and Android refuses plain HTTP by default. The setup is
+// A plain TCP exchange, not HTTP: both ends are dache, and Android refuses plain HTTP by default. The setup is
 // sealed with AES-256-GCM under a key that only the link carries; the link also holds a random id the sender
 // checks before sending anything, so a device on the network that didn't see the link gets nothing.
 
@@ -174,7 +174,7 @@ private fun parse(link: String): Link {
             .also { require(it.size == LINK_PARTS) { "That nearby link is incomplete." } }
     val host = address.substringBeforeLast(':')
     val port = address.substringAfterLast(':').toInt()
-    // Links can arrive from any app or web page; this keeps one from sending Dache anywhere but the local network.
+    // Links can arrive from any app or web page; this keeps one from sending dache anywhere but the local network.
     require(isLocalAddress(host)) { "A nearby link can only point to a device on your local network." }
     return Link(host, port, decode(id), decode(key)).also { require(it.key.size == KEY_BYTES) }
 }

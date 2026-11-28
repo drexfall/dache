@@ -61,9 +61,9 @@
     <string name="share_saved">Saved.</string>
     <string name="share_save_failed">Couldn’t save the file.</string>
     <string name="share_copied">Copied. Paste it on the other device.</string>
-    <string name="share_unreadable">Couldn’t read that file. Choose a Dache setup up to 32 MB.</string>
+    <string name="share_unreadable">Couldn’t read that file. Choose a dache setup up to 32 MB.</string>
     <string name="share_no_code">No QR code could be read there.</string>
-    <string name="share_not_setup">That isn’t a Dache setup.</string>
+    <string name="share_not_setup">That isn’t a dache setup.</string>
     <string name="import_received_title">Received “%1$s”</string>
     <string name="import_new_profile">New profile “%1$s”</string>
     <string name="import_new_profile_body">Named as on the other device. Nothing here changes.</string>
@@ -77,11 +77,11 @@
     <string name="import_cancel">Cancel</string>
     <string name="scan_hint">Point the camera at the code on the other device.</string>
     <string name="scan_close">Close</string>
-    <string name="scan_camera_needed">Scanning needs the camera. Dache uses it only while this screen is open.</string>
+    <string name="scan_camera_needed">Scanning needs the camera. dache uses it only while this screen is open.</string>
     <string name="scan_allow">Allow camera</string>
-    <string name="scan_camera_denied">Camera access is off for Dache. Turn it on in Settings, or open the setup as a file or paste it instead.</string>
+    <string name="scan_camera_denied">Camera access is off for dache. Turn it on in Settings, or open the setup as a file or paste it instead.</string>
     <string name="scan_open_settings">Open Settings</string>
-    <string name="scan_no_camera">There’s no camera Dache can use. Open the setup as a file or paste it instead.</string>
+    <string name="scan_no_camera">There’s no camera dache can use. Open the setup as a file or paste it instead.</string>
     <string name="nearby_title">Send to a nearby device</string>
     <string name="nearby_body">On the same Wi-Fi, the other device scans this code, or you paste the link there. The setup goes once, encrypted. The code changes every 30 seconds and stops after 5 minutes. If this device has a firewall, allow incoming TCP on port 47913.</string>
     <string name="nearby_tokens">Include tokens</string>

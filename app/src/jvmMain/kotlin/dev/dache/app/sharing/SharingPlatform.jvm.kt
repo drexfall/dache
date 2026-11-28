@@ -22,7 +22,7 @@ actual fun rememberSetupFileOpener(onOpened: (String?) -> Unit): () -> Unit {
     val callback = rememberUpdatedState(onOpened)
     return remember {
         {
-            chooseFile("Open a Dache setup", FileDialog.LOAD, filter = { it.endsWith(".json") })?.let { file ->
+            chooseFile("Open a dache setup", FileDialog.LOAD, filter = { it.endsWith(".json") })?.let { file ->
                 val text =
                     try {
                         file.takeIf { it.length() <= ProfileConfigCodec.MAX_SETUP_BYTES }?.readText()

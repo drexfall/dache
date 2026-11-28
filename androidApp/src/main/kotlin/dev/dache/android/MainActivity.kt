@@ -79,7 +79,7 @@ class MainActivity : FragmentActivity() {
         handleLink(intent)
     }
 
-    /** A nearby link opened or shared to Dache waits for the sharing page, which asks before receiving it. */
+    /** A nearby link opened or shared to dache waits for the sharing page, which asks before receiving it. */
     private fun handleLink(intent: Intent) {
         val text =
             when (intent.action) {

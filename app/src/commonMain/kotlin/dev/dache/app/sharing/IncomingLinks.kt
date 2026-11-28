@@ -5,7 +5,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 /**
- * A nearby link handed to the app from outside: scanned with the camera app, tapped, or shared to Dache. It waits
+ * A nearby link handed to the app from outside: scanned with the camera app, tapped, or shared to dache. It waits
  * here, past the app lock, until the sharing page asks whether to receive it; any app or web page can send one, so
  * it's never received without asking.
  */
