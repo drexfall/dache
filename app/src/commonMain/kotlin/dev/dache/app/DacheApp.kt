@@ -83,6 +83,7 @@ import dev.dache.core.model.ActionInfo
 import dev.dache.core.model.ActionTarget
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderIcon
+import dev.dache.core.model.ProviderId
 import dev.dache.core.model.Resource
 import dev.dache.core.model.ServiceResource
 import dev.dache.core.model.TokenPermission
@@ -218,6 +219,7 @@ private fun DacheContent(
             )
         }
     val actionsViewModel = viewModel { actionsViewModel(container, platform.lockAuthenticator) }
+    val confirmWithLock = rememberLockConfirm(container, platform.lockAuthenticator)
     val profilesViewModel = viewModel { ProfilesViewModel(container.accountRepository) { container.deleteProfile(it) } }
     val profiles by profilesViewModel.profiles.collectAsStateWithLifecycle()
     val boardsViewModel = viewModel { BoardsViewModel(container.boardRepository) }
@@ -244,6 +246,7 @@ private fun DacheContent(
         accountsViewModel.connected.collect { open(Destination.Account(it.id)) }
     }
     LaunchedEffect(Unit) { container.updatePluginsInBackground() }
+    OpenSharingForIncomingLinks(container, stackState)
     // A removed account's pages have nothing left to show.
     LaunchedEffect(state.accounts, state.accountsLoaded) {
         if (state.accountsLoaded) stack = stack.keepingAccounts(state.accounts.map { it.id })
@@ -284,6 +287,10 @@ private fun DacheContent(
                             open(Destination.EditProfile)
                             onPicked()
                         },
+                        onShareProfile = {
+                            open(Destination.ShareProfile)
+                            onPicked()
+                        },
                         onOpenPreferences = {
                             open(Destination.Preferences)
                             onPicked()
@@ -322,6 +329,8 @@ private fun DacheContent(
                         override fun importBoard() = pickBoardFile()
 
                         override fun openPlugins() = open(Destination.Plugins)
+
+                        override fun openSharing() = open(Destination.ShareProfile)
                     }
                 val page: @Composable (onOpenMenu: (() -> Unit)?) -> Unit = { onOpenMenu ->
                     when (val target = destination) {
@@ -377,12 +386,16 @@ private fun DacheContent(
                                 initialSelection = target.widgetId,
                                 onClose = { stack = stack.pop() },
                             )
-                        Destination.Plugins, is Destination.PluginSettings ->
-                            PluginPages(
+                        Destination.Plugins, is Destination.PluginSettings, Destination.ShareProfile ->
+                            ProfileToolPages(
                                 container,
                                 target,
                                 onOpenMenu,
                                 open,
+                                onConnect = { account ->
+                                    accountsViewModel.startAddingFrom(ProviderId(account.provider), account.settings)
+                                },
+                                confirmWithLock = confirmWithLock,
                             )
                         Destination.EditProfile ->
                             EditProfileScreen(

@@ -12,6 +12,7 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.Build
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.Icon
@@ -62,6 +63,8 @@ import dev.dache.app.resources.profile_save
 import dev.dache.app.resources.profile_section_accounts
 import dev.dache.app.resources.profile_section_alerts
 import dev.dache.app.resources.profile_section_boards
+import dev.dache.app.resources.share_entry_body
+import dev.dache.app.resources.share_title
 import dev.dache.app.ui.layout.PageScaffold
 import dev.dache.core.boards.Board
 import dev.dache.core.model.ConnectedAccount
@@ -110,6 +113,8 @@ interface EditProfileActions :
     fun setPicture(picture: ProviderIcon?)
 
     fun openPlugins()
+
+    fun openSharing()
 }
 
 /**
@@ -162,6 +167,15 @@ fun EditProfileScreen(
                 leadingContent = { Icon(Icons.Filled.Build, contentDescription = null) },
                 headlineContent = { Text(stringResource(Res.string.nav_plugins)) },
                 supportingContent = { Text(stringResource(Res.string.profile_plugins_body)) },
+                trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
+            )
+        }
+        Card {
+            ListItem(
+                modifier = Modifier.clickable(role = Role.Button, onClick = actions::openSharing),
+                leadingContent = { Icon(Icons.Filled.Share, contentDescription = null) },
+                headlineContent = { Text(stringResource(Res.string.share_title)) },
+                supportingContent = { Text(stringResource(Res.string.share_entry_body)) },
                 trailingContent = { Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, contentDescription = null) },
             )
         }

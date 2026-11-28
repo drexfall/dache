@@ -19,6 +19,7 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
@@ -64,6 +65,7 @@ import dev.dache.app.resources.profile_name_label
 import dev.dache.app.resources.profile_new
 import dev.dache.app.resources.profile_next
 import dev.dache.app.resources.profile_open_menu
+import dev.dache.app.resources.profile_share
 import dev.dache.app.resources.profile_switcher_description
 import dev.dache.core.model.Profile
 import dev.dache.core.model.Profiles
@@ -92,7 +94,8 @@ private enum class ProfileDialog { CREATE, DELETE }
 
 /**
  * The active profile, at the foot of the sidebar. Tapping lists the profiles to switch to and lets the user add
- * or delete one, open Edit profile through [onEditProfile], or open the device's preferences through
+ * or delete one, open Edit profile through [onEditProfile], share it through [onShareProfile], or open the device's
+ * preferences through
  * [onOpenPreferences]; double-tapping moves straight to the next profile, wrapping around. [accountCount] is how
  * many accounts the active profile has. [compact] shows the profile's badge alone, for the collapsed sidebar.
  */
@@ -104,6 +107,7 @@ fun ProfileSwitcher(
     actions: ProfileActions,
     modifier: Modifier = Modifier,
     onEditProfile: () -> Unit = {},
+    onShareProfile: () -> Unit = {},
     onOpenPreferences: () -> Unit = {},
     compact: Boolean = false,
 ) {
@@ -192,6 +196,10 @@ fun ProfileSwitcher(
             MenuAction(stringResource(Res.string.profile_edit), Icons.Filled.Edit) {
                 menuOpen = false
                 onEditProfile()
+            }
+            MenuAction(stringResource(Res.string.profile_share), Icons.Filled.Share) {
+                menuOpen = false
+                onShareProfile()
             }
             // The last profile stays, so there is always somewhere for accounts to live.
             MenuAction(stringResource(Res.string.profile_delete), Icons.Filled.Delete, enabled = canCycle) {

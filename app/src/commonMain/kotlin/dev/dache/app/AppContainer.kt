@@ -2,7 +2,10 @@ package dev.dache.app
 
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.board_home_name
+import dev.dache.app.resources.profile_default
 import dev.dache.app.security.AppLockController
+import dev.dache.app.sharing.ConfigSharing
+import dev.dache.app.sharing.IncomingLinks
 import dev.dache.core.account.AccountRepository
 import dev.dache.core.account.AccountStore
 import dev.dache.core.account.ProfileStore
@@ -116,6 +119,21 @@ class AppContainer(
 
     /** Board background images, read by the pages that draw them. */
     val backgroundImages: BackgroundStore = stores.backgrounds
+
+    /** Exports the active profile's setup and imports others, as new profiles or into existing ones. */
+    val configSharing =
+        ConfigSharing(
+            accountRepository,
+            vault,
+            boardRepository,
+            stores.backgrounds,
+            plugins,
+            alertStore,
+            defaultName = { getString(Res.string.profile_default) },
+        )
+
+    /** Nearby links opened from outside the app, waiting for the sharing page to confirm them. */
+    val incomingLinks = IncomingLinks()
 
     val backgroundCheck = BackgroundCheck(dashboardRepository, alertStore)
     val actionService = ActionService(accountRepository, dashboardRepository, writeLog)

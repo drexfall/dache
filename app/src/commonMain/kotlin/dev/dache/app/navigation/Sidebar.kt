@@ -81,6 +81,7 @@ fun Sidebar(
     profileActions: ProfileActions = ProfileActions.None,
     boards: List<Board> = emptyList(),
     onEditProfile: () -> Unit = {},
+    onShareProfile: () -> Unit = {},
     onOpenPreferences: () -> Unit = {},
     collapsed: Boolean = false,
     onToggleCollapsed: (() -> Unit)? = null,
@@ -96,6 +97,7 @@ fun Sidebar(
             profileActions = profileActions,
             boards = boards,
             onEditProfile = onEditProfile,
+            onShareProfile = onShareProfile,
             onOpenPreferences = onOpenPreferences,
         )
         return
@@ -126,6 +128,7 @@ fun Sidebar(
             accountCount = state.accounts.size,
             actions = profileActions,
             onEditProfile = onEditProfile,
+            onShareProfile = onShareProfile,
             onOpenPreferences = onOpenPreferences,
         )
     }

@@ -9,6 +9,7 @@ import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderId
 import dev.dache.core.model.TokenCheck
 import dev.dache.core.model.TokenPermission
+import dev.dache.plugin.api.SelfHostedSpec
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -48,7 +49,15 @@ data class AddAccountState(
     val check: TokenCheckState = TokenCheckState(),
     /** What the selected provider's token check reports on, listed before there is a token. */
     val permissions: List<TokenPermission> = emptyList(),
+    /**
+     * Settings filled in from a setup someone shared, by key. The token goes to whatever server they name, so the
+     * form says where they came from until the user changes them.
+     */
+    val fromSetup: Map<String, String> = emptyMap(),
 ) {
+    /** Whether [key] still holds what the shared setup filled in. */
+    fun isFromSetup(key: String): Boolean = fromSetup[key]?.let { it == settingValues[key] } == true
+
     /** A token and every required setting are filled in. */
     val isFilledIn: Boolean
         get() = token.isNotBlank() && settings.none { it.required && settingValues[it.key].isNullOrBlank() }
@@ -69,6 +78,7 @@ data class AccountsUiState(
     val addAccount: AddAccountState? = null,
 )
 
+@Suppress("TooManyFunctions")
 class AccountsViewModel(
     private val accounts: AccountRepository,
     private val dashboard: DashboardRepository,
@@ -95,6 +105,27 @@ class AccountsViewModel(
                 .sortedBy { it.displayName.lowercase() }
         val first = providers.firstOrNull() ?: return
         addAccount.value = forProvider(AddAccountState(first, providers), first)
+    }
+
+    /**
+     * Opens the form for [provider] with [settings] from a shared setup filled in: only those the provider asks
+     * for, and never a pinned certificate, which the user trusts themselves when connecting.
+     */
+    fun startAddingFrom(
+        provider: ProviderId,
+        settings: Map<String, String>,
+    ) {
+        startAdding()
+        selectProvider(provider)
+        val asked =
+            addAccount.value
+                ?.settings
+                .orEmpty()
+                .map { it.key }
+                .toSet()
+        val filled = settings.filterKeys { it in asked && it != SelfHostedSpec.CERTIFICATE_SETTING }
+        addAccount.update { it?.copy(settingValues = it.settingValues + filled, fromSetup = filled) }
+        scheduleCheck()
     }
 
     fun cancelAdding() {

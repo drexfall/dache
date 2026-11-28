@@ -69,6 +69,7 @@ internal fun SidebarRail(
     profileActions: ProfileActions = ProfileActions.None,
     boards: List<Board> = emptyList(),
     onEditProfile: () -> Unit = {},
+    onShareProfile: () -> Unit = {},
     onOpenPreferences: () -> Unit = {},
 ) {
     Column(
@@ -118,6 +119,7 @@ internal fun SidebarRail(
             accountCount = state.accounts.size,
             actions = profileActions,
             onEditProfile = onEditProfile,
+            onShareProfile = onShareProfile,
             onOpenPreferences = onOpenPreferences,
             compact = true,
         )

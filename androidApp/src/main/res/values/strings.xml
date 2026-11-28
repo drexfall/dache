@@ -1,5 +1,7 @@
 <resources>
     <string name="app_name">dache</string>
+    <string name="share_target_label">dache nearby link</string>
+    <string name="link_not_nearby">There’s no dache nearby link in that.</string>
 
     <string name="widget_summary_name">dache status</string>
     <string name="widget_summary_description">Failing deploys, down monitors, expiring domains and failed CI runs at a glance.</string>
