@@ -19,13 +19,42 @@ import org.jetbrains.skia.Codec
 import org.jetbrains.skia.Data
 
 /**
- * Decodes with Skia. An animation is decoded a frame at a time as it plays, each frame on top of the one before,
- * so only one frame is held however long it runs.
+ * Decodes with Skia. A still image is scaled to fit [MAX_SIDE]. An animation is decoded a frame at a time as it
+ * plays, each frame on top of the one before, so only one frame is held however long it runs; one larger than
+ * [MAX_ANIMATED_PIXELS], whose every frame would be that big, shows its first frame still.
  */
 @Composable
 actual fun rememberBackgroundPainter(bytes: ByteArray): Painter? {
-    val codec by produceState<Codec?>(null, bytes) { value = withContext(Dispatchers.Default) { codecOf(bytes) } }
-    val current = codec ?: return null
+    val decoded by produceState<Decoded?>(null, bytes) { value = withContext(Dispatchers.Default) { decode(bytes) } }
+    return when (val current = decoded) {
+        null -> null
+        is Decoded.Still -> remember(current) { BitmapPainter(current.image) }
+        is Decoded.Animated -> rememberAnimation(current.codec)
+    }
+}
+
+internal sealed interface Decoded {
+    class Still(
+        val image: ImageBitmap,
+    ) : Decoded
+
+    class Animated(
+        val codec: Codec,
+    ) : Decoded
+}
+
+internal fun decode(bytes: ByteArray): Decoded? {
+    val codec = codecOf(bytes) ?: return null
+    val animates = codec.frameCount > 1 && codec.width.toLong() * codec.height <= MAX_ANIMATED_PIXELS
+    return if (animates) {
+        Decoded.Animated(codec)
+    } else {
+        decodeImage(bytes, MAX_SIDE)?.scaledToFit(MAX_SIDE)?.let(Decoded::Still)
+    }
+}
+
+@Composable
+private fun rememberAnimation(current: Codec): Painter? {
     var frame by remember(current) { mutableStateOf<ImageBitmap?>(null) }
     LaunchedEffect(current) {
         val canvas = Bitmap().apply { allocPixels(current.imageInfo) }
@@ -76,3 +105,9 @@ private fun decodeFrame(
 
 /** Browsers draw frames shorter than this at this length; so do we, so a 0 ms GIF doesn't spin. */
 private const val MIN_FRAME_MILLIS = 20L
+
+/** The longer side a still background is kept at: a large screen's worth. */
+internal const val MAX_SIDE = 2560
+
+/** The largest animation played: a frame of 2560 × 1440. Each frame takes four bytes a pixel. */
+private const val MAX_ANIMATED_PIXELS = 2560L * 1440
