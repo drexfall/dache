@@ -31,6 +31,7 @@ import dev.dache.app.alerts.BackgroundChecksPlatform
 import dev.dache.app.boards.BoardEditorPage
 import dev.dache.app.boards.BoardPage
 import dev.dache.app.boards.BoardsViewModel
+import dev.dache.app.boards.rememberBoardImport
 import dev.dache.app.dashboard.DashboardViewModel
 import dev.dache.app.navigation.BackRequests
 import dev.dache.app.navigation.BackStack
@@ -240,6 +241,9 @@ private fun DacheContent(
     val destination = stack.current
     val navigator = remember(stackState) { StateNavigator(stackState) }
     val open: (Destination) -> Unit = { stack = stack.push(it) }
+    // Here rather than in the sidebar: on a phone the drawer closes while the file is picked, and the result
+    // has to come back to something still on screen.
+    val importBoard = rememberBoardImport(boardsViewModel) { open(Destination.Board(it.id)) }
 
     LaunchedEffect(accountsViewModel) {
         accountsViewModel.connected.collect { open(Destination.Account(it.id)) }
@@ -284,6 +288,10 @@ private fun DacheContent(
                                 open(Destination.Board(it.id))
                                 open(Destination.BoardEditor(it.id))
                             }
+                            onPicked()
+                        },
+                        onImportBoard = {
+                            importBoard()
                             onPicked()
                         },
                     )
@@ -367,7 +375,7 @@ private fun DacheContent(
                 }
 
                 NavigationFrame(
-                    // The editor takes the whole window: it needs the width for its three panes.
+                    // The editor takes the whole window: it needs the room for its panes.
                     fullScreen = destination is Destination.BoardEditor,
                     formFactor = formFactor,
                     stackState = stackState,

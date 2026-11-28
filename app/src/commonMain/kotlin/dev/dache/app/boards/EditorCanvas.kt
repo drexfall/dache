@@ -24,7 +24,10 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
@@ -34,8 +37,12 @@ import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.AwaitPointerEventScope
+import androidx.compose.ui.input.pointer.PointerEventType
+import androidx.compose.ui.input.pointer.PointerIcon
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.input.pointer.areAnyPressed
+import androidx.compose.ui.input.pointer.pointerHoverIcon
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.input.pointer.positionChange
 import androidx.compose.ui.layout.LayoutCoordinates
@@ -72,13 +79,23 @@ class CanvasGeometry {
     internal var grid: LayoutCoordinates? = null
     internal var metrics: GridMetrics? = null
 
-    /** The cell under window position [window], or null when it's off the canvas. */
-    fun cellAt(window: Offset): Pair<Int, Int>? {
+    /**
+     * The cell a widget's top-left corner at window position [topLeft] snaps to, or null when the [pointer]
+     * carrying it is off the canvas.
+     */
+    fun cellFor(
+        pointer: Offset,
+        topLeft: Offset,
+    ): Pair<Int, Int>? {
         val viewport = viewport?.takeIf { it.isAttached }
         val grid = grid?.takeIf { it.isAttached }
         val metrics = metrics
-        val onCanvas = viewport != null && viewport.boundsInWindow().contains(window)
-        return if (onCanvas && grid != null && metrics != null) metrics.cellAt(grid.windowToLocal(window)) else null
+        val onCanvas = viewport != null && viewport.boundsInWindow().contains(pointer)
+        return if (onCanvas && grid != null && metrics != null) {
+            metrics.nearestCell(grid.windowToLocal(topLeft))
+        } else {
+            null
+        }
     }
 }
 
@@ -86,10 +103,10 @@ class CanvasGeometry {
 private enum class Handle { REMOVE, CORNER, MOVE, RIGHT, BOTTOM }
 
 /**
- * The editor's middle pane: the board's widgets, live, on the same four-column grid the board uses, over faint
- * guides for every cell. A tap selects a widget; holding it (touch) or dragging it (mouse) moves it. The selected
- * widget shows handles: drag the grip to move it, the right or bottom edge or the corner to resize it, the cross
- * to remove it.
+ * The editor's middle pane: the board's widgets, live, laid out for the screen's current orientation on the same
+ * grid the board uses, over faint guides for every cell. A tap selects a widget; holding it (touch) or dragging it
+ * (mouse) moves it, snapping to the nearest cell. The selected widget shows handles: drag the grip to move it, the
+ * right or bottom edge or the corner to resize it, the cross to remove it.
  */
 @Composable
 fun EditorCanvas(
@@ -109,12 +126,13 @@ fun EditorCanvas(
     ) {
         val available = maxWidth - CANVAS_PADDING * 2
         val gridWidth = maxOf(available, MIN_GRID_WIDTH)
-        val metrics = remember(gridWidth, density) { GridMetrics.of(gridWidth, Widget.MAX_SPAN, density) }
+        val metrics = remember(gridWidth, density) { GridMetrics.of(gridWidth, density) }
         SideEffect { geometry.metrics = metrics }
-        val placements = remember(state.widgets) { BoardGrid.place(state.widgets, Widget.MAX_SPAN) }
-        // One spare row below the last widget, so there's always somewhere to drop at the end.
-        val rows = maxOf(BoardGrid.rows(placements) + 1, MIN_ROWS)
+        val layout = state.layout
+        // Spare rows below the last widget, so there's always somewhere to drop at the end.
+        val rows = maxOf(BoardGrid.rows(layout.values) + SPARE_ROWS, MIN_ROWS)
         val padding = with(density) { CANVAS_PADDING.toPx() }
+        var hovered by remember { mutableStateOf<Handle?>(null) }
         Box(
             Modifier
                 .fillMaxSize()
@@ -127,7 +145,10 @@ fun EditorCanvas(
                     .pointerInput(
                         state,
                         metrics,
-                    ) { canvasGestures(state, geometry, metrics, Offset(padding, padding)) },
+                    ) { canvasGestures(state, geometry, metrics, Offset(padding, padding)) }
+                    .pointerInput(state, metrics) {
+                        hoveredHandles(state, metrics, Offset(padding, padding)) { hovered = it }
+                    }.pointerHoverIcon(hovered.cursor()),
             ) {
                 Box(Modifier.padding(CANVAS_PADDING).width(gridWidth).onGloballyPositioned { geometry.grid = it }) {
                     GridGuides(metrics, rows)
@@ -140,7 +161,7 @@ fun EditorCanvas(
                             color = colors.secondaryText,
                         )
                     }
-                    WidgetGrid(state.widgets, metrics, minRows = rows, placements = placements) { widget, _ ->
+                    WidgetGrid(state.widgets, layout, metrics, minRows = rows) { widget, _ ->
                         CanvasItem(
                             widget = widget,
                             selected = widget.id == state.selectedId,
@@ -150,10 +171,8 @@ fun EditorCanvas(
                             onSelect = { state.select(widget.id) },
                         )
                     }
-                    val selectedIndex = state.widgets.indexOfFirst { it.id == state.selectedId }
-                    if (selectedIndex >= 0 && state.drag == null) {
-                        SelectionFrame(metrics.rect(placements[selectedIndex]))
-                    }
+                    val selected = state.selectedId?.let { layout[it] }
+                    if (selected != null && state.drag == null) SelectionFrame(metrics.rect(selected))
                 }
             }
         }
@@ -203,7 +222,10 @@ private fun CanvasItem(
     }
 }
 
-/** A soft cell for every grid cell, so it's clear where widgets can go; widgets cover the ones they fill. */
+/**
+ * A dot at every corner where grid cells meet, so it's clear where a widget's edges can snap to; widgets cover the
+ * dots under them. Dots rather than cells, since a narrow screen's twelve columns would be slivers.
+ */
 @Composable
 private fun GridGuides(
     metrics: GridMetrics,
@@ -212,15 +234,13 @@ private fun GridGuides(
     val color = LocalChartColors.current.border
     val density = LocalDensity.current
     Canvas(Modifier.fillMaxWidth().height(with(density) { metrics.height(rows).toDp() })) {
-        val corner = CornerRadius(12.dp.toPx())
-        for (row in 0 until rows) {
-            for (column in 0 until metrics.columns) {
-                drawRoundRect(
-                    color,
-                    topLeft = Offset(metrics.x(column), metrics.y(row)),
-                    size = Size(metrics.columnWidth, metrics.rowHeight),
-                    cornerRadius = corner,
-                )
+        val radius = GUIDE_DOT.toPx()
+        val half = metrics.gap / 2
+        for (row in 0..rows) {
+            val y = (metrics.y(row) - half).coerceIn(radius, size.height - radius)
+            for (column in 0..metrics.columns) {
+                val x = (metrics.x(column) - half).coerceIn(radius, size.width - radius)
+                drawCircle(color, radius, Offset(x, y))
             }
         }
     }
@@ -289,6 +309,50 @@ private fun Density.handleAt(
     }
 }
 
+/** The handle of the selected widget at [point] on the grid, if one is selected and a handle is there. */
+private fun Density.selectedHandleAt(
+    state: BoardEditorState,
+    metrics: GridMetrics,
+    point: Offset,
+): Handle? {
+    val placement = state.selectedId?.let { state.layout[it] }
+    return placement?.let { handleAt(point, metrics.rect(it)) }
+}
+
+/**
+ * Reports which handle of the selected widget the mouse is over, so the canvas can show a matching cursor. While a
+ * button is held the last one stays, so a resize keeps its cursor however far the widget lags behind the pointer.
+ */
+private suspend fun PointerInputScope.hoveredHandles(
+    state: BoardEditorState,
+    metrics: GridMetrics,
+    origin: Offset,
+    onHover: (Handle?) -> Unit,
+) {
+    awaitPointerEventScope {
+        while (true) {
+            val event = awaitPointerEvent()
+            when {
+                event.type == PointerEventType.Exit -> onHover(null)
+                !event.buttons.areAnyPressed -> {
+                    val position = event.changes.firstOrNull()?.position ?: continue
+                    onHover(selectedHandleAt(state, metrics, position - origin))
+                }
+            }
+        }
+    }
+}
+
+/** The cursor over a handle: a resize arrow over the edges and corner, the usual pointer anywhere else. */
+private fun Handle?.cursor(): PointerIcon =
+    when (this) {
+        Handle.RIGHT -> ResizeWidthCursor
+        Handle.BOTTOM -> ResizeHeightCursor
+        Handle.CORNER -> ResizeCornerCursor
+        Handle.REMOVE, Handle.MOVE -> PointerIcon.Hand
+        null -> PointerIcon.Default
+    }
+
 /**
  * Every press on the canvas: handles of the selected widget first, then widgets (tap to select, hold or drag to
  * move), then empty space (tap to deselect). [origin] is where the grid starts inside the pressed area.
@@ -302,20 +366,22 @@ private suspend fun PointerInputScope.canvasGestures(
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
         val point = down.position - origin
-        val widgets = state.widgets
-        val placements = BoardGrid.place(widgets, Widget.MAX_SPAN)
-        val selected = widgets.indexOfFirst { it.id == state.selectedId }
-        val selectedRect = placements.getOrNull(selected)?.let { metrics.rect(it) }
+        val layout = state.layout
+        val selected = state.selected
+        val selectedRect = selected?.let { layout[it.id] }?.let { metrics.rect(it) }
         val handle = selectedRect?.let { handleAt(point, it) }
         val press = CanvasPress(state, geometry, metrics, origin, down)
-        if (handle != null && selectedRect != null) {
+        if (handle != null && selected != null && selectedRect != null) {
             down.consume()
-            with(press) { onHandle(handle, widgets[selected], selectedRect) }
+            with(press) { onHandle(handle, selected, selectedRect) }
         } else {
-            val hit = placements.indexOfFirst { metrics.rect(it).contains(point) }
+            val hit =
+                layout.entries
+                    .firstOrNull { metrics.rect(it.value).contains(point) }
+                    ?.let { (id, placement) -> state.widgets.firstOrNull { it.id == id }?.to(metrics.rect(placement)) }
             when (awaitPressOutcome(down)) {
-                PressOutcome.TAP -> state.select(widgets.getOrNull(hit)?.id)
-                PressOutcome.DRAG -> if (hit >= 0) with(press) { move(widgets[hit], metrics.rect(placements[hit])) }
+                PressOutcome.TAP -> state.select(hit?.first?.id)
+                PressOutcome.DRAG -> if (hit != null) with(press) { move(hit.first, hit.second) }
                 PressOutcome.SCROLL -> Unit
             }
         }
@@ -350,18 +416,13 @@ private class CanvasPress(
         rect: Rect,
     ) {
         val grid = geometry.grid ?: return
-        state.startDrag(
-            widget,
-            isNew = false,
-            pointer = grid.localToWindow(point),
-            grab = point - rect.topLeft,
-            size = rect.size,
-        )
+        val grab = point - rect.topLeft
+        state.startDrag(widget, isNew = false, pointer = grid.localToWindow(point), grab = grab, size = rect.size)
         followPointer(down.id) { change ->
             val position = change.position - origin
-            state.dragTo(grid.localToWindow(position), metrics.cellAt(position), Widget.MAX_SPAN)
+            state.dragTo(grid.localToWindow(position), metrics.nearestCell(position - grab))
         }
-        state.endDrag()
+        state.endGesture()
     }
 
     /** Resizes [widget] from [handle], snapping to whole columns and rows, until the pointer lifts. */
@@ -375,15 +436,19 @@ private class CanvasPress(
             moved += change.positionChange()
             val width = if (handle == Handle.BOTTOM) rect.width else rect.width + moved.x
             val height = if (handle == Handle.RIGHT) rect.height else rect.height + moved.y
-            state.resize(widget.id, metrics.spanFor(width), metrics.rowsFor(height))
+            state.reshape(widget.id, preview = true) {
+                it.copy(span = metrics.spanFor(width), height = metrics.rowsFor(height))
+            }
         }
-        state.widgets.firstOrNull { it.id == widget.id }?.let(state::update)
+        state.endGesture()
     }
 }
 
 private val CANVAS_PADDING = 24.dp
 
-/** Narrower than this, the canvas scrolls sideways rather than squeeze four columns. */
-private val MIN_GRID_WIDTH = 480.dp
-private const val MIN_ROWS = 4
+/** Narrower than this, the canvas scrolls sideways rather than squeeze its columns. */
+private val MIN_GRID_WIDTH = 320.dp
+private const val MIN_ROWS = 8
+private const val SPARE_ROWS = 4
+private val GUIDE_DOT = 2.dp
 private val PLACEHOLDER_DASH = floatArrayOf(12f, 8f)

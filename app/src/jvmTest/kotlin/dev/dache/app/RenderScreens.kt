@@ -12,6 +12,7 @@ import dev.dache.app.account.AccountScreen
 import dev.dache.app.boards.BoardActions
 import dev.dache.app.boards.BoardEditorScreen
 import dev.dache.app.boards.BoardScreen
+import dev.dache.app.boards.Layout
 import dev.dache.app.navigation.AppNavigator
 import dev.dache.app.navigation.LocalAppNavigator
 import dev.dache.app.plugins.ConsentDialog
@@ -26,6 +27,7 @@ import dev.dache.core.boards.Board
 import dev.dache.core.boards.BoardIcon
 import dev.dache.core.boards.BoardRepository
 import dev.dache.core.boards.Datapoint
+import dev.dache.core.boards.Orientation
 import dev.dache.core.boards.Widget
 import dev.dache.core.boards.WidgetChart
 import dev.dache.core.boards.WidgetScope
@@ -139,11 +141,11 @@ class RenderScreens {
                 Widget("w2", Datapoint.FAILED_DEPLOYS, WidgetChart.STAT),
                 Widget("w3", Datapoint.MONITORS_DOWN, WidgetChart.STAT),
                 Widget("w4", Datapoint.DAILY_COST, WidgetChart.STAT, scope = WidgetScope(providerId = "digitalocean")),
-                Widget("w5", Datapoint.DEPLOYS, WidgetChart.BARS, days = 30, span = 2),
-                Widget("w6", Datapoint.RESPONSE_TIME, WidgetChart.LINE, span = 2),
-                Widget("w7", Datapoint.SITES, WidgetChart.LIST, span = 2),
-                Widget("w8", Datapoint.MONITORS, WidgetChart.LIST, span = 2),
-                Widget("w9", Datapoint.UPTIME, WidgetChart.STRIP, span = 2),
+                Widget("w5", Datapoint.DEPLOYS, WidgetChart.BARS, days = 30),
+                Widget("w6", Datapoint.RESPONSE_TIME, WidgetChart.LINE),
+                Widget("w7", Datapoint.SITES, WidgetChart.LIST),
+                Widget("w8", Datapoint.MONITORS, WidgetChart.LIST),
+                Widget("w9", Datapoint.UPTIME, WidgetChart.STRIP),
             ),
             icon = BoardIcon.ofSymbol("check"),
         )
@@ -155,7 +157,10 @@ class RenderScreens {
 
         override fun delete() = Unit
 
-        override fun saveWidgets(widgets: List<Widget>) = Unit
+        override fun saveWidgets(
+            widgets: List<Widget>,
+            layouts: Map<Orientation, Layout>,
+        ) = Unit
 
         override fun newWidgetId() = "new"
     }

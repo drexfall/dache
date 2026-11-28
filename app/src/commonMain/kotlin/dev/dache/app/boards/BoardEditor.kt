@@ -20,16 +20,22 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.VerticalDivider
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
@@ -41,25 +47,31 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
-import dev.dache.app.resources.board_done
 import dev.dache.app.resources.editor_close
+import dev.dache.app.resources.editor_download
+import dev.dache.app.resources.editor_download_failed
+import dev.dache.app.resources.editor_downloaded
 import dev.dache.app.resources.editor_properties
+import dev.dache.app.resources.editor_save
 import dev.dache.app.resources.editor_show_library
 import dev.dache.app.resources.editor_title
 import dev.dache.app.ui.layout.FormFactor
 import dev.dache.app.ui.layout.LocalFormFactor
 import dev.dache.core.boards.Board
+import dev.dache.core.boards.BoardExport
 import dev.dache.core.boards.WidgetData
 import dev.dache.core.dashboard.DashboardState
+import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.stringResource
 import kotlin.math.roundToInt
 import kotlin.time.Clock
 
 /**
- * The board editor, a page of its own. Wide screens get three panes: the widget library on the left, the
- * board on a live canvas in the middle and the selected widget's properties on the right. Narrow screens put the
+ * The board editor, a page of its own. Wide screens get the widget library on the left, and the board on a live
+ * canvas beside it with the selected widget's properties underneath. Narrow screens put the
  * canvas on top and the library, or the selected widget's properties, along the bottom. Every change is saved as
- * it's made, so leaving, by Done or by going back, keeps it.
+ * it's made, so leaving, by Done or by going back, keeps it. Turning the screen switches to the layout for that
+ * orientation: the widgets stay the same, only where they sit and how big they are can differ.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -70,13 +82,29 @@ fun BoardEditorScreen(
     initialSelection: String?,
     onClose: () -> Unit,
 ) {
+    val orientation = currentOrientation()
+    // Kept across a rotation that rebuilds the screen, e.g. on Android, so the same widget stays selected.
+    var selection by rememberSaveable(board.id) { mutableStateOf(initialSelection) }
     val state =
         remember(board.id) {
-            BoardEditorState(board.widgets, initialSelection, actions::saveWidgets, actions::newWidgetId)
+            BoardEditorState(board, orientation, selection, actions::saveWidgets, actions::newWidgetId)
         }
+    SideEffect { state.turnTo(orientation) }
+    LaunchedEffect(state) { snapshotFlow { state.selectedId }.collect { selection = it } }
     val geometry = remember { CanvasGeometry() }
     var root by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val compact = LocalFormFactor.current == FormFactor.COMPACT
+
+    val snackbars = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val downloaded = stringResource(Res.string.editor_downloaded)
+    val downloadFailed = stringResource(Res.string.editor_download_failed)
+    val download =
+        rememberJsonFileSaver { written ->
+            scope.launch { snackbars.showSnackbar(if (written) downloaded else downloadFailed) }
+        }
+    // The editor's copy, which is what's on screen; the saved board can be a moment behind it.
+    val exported = { board.withWidgets(state.widgets, state.layouts) }
 
     Scaffold(
         topBar = {
@@ -90,9 +118,18 @@ fun BoardEditorScreen(
                         )
                     }
                 },
-                actions = { TextButton(onClick = onClose) { Text(stringResource(Res.string.board_done)) } },
+                actions = {
+                    IconButton(onClick = { download(BoardExport.fileName(board), BoardExport.encode(exported())) }) {
+                        Icon(DownloadIcon, contentDescription = stringResource(Res.string.editor_download))
+                    }
+                    // Every change is already saved as it's made; this one says so, and leaves.
+                    IconButton(onClick = onClose) {
+                        Icon(SaveIcon, contentDescription = stringResource(Res.string.editor_save))
+                    }
+                },
             )
         },
+        snackbarHost = { SnackbarHost(snackbars) },
     ) { padding ->
         Box(Modifier.padding(padding).fillMaxSize().onGloballyPositioned { root = it }) {
             if (compact) {
@@ -134,15 +171,17 @@ fun BoardEditorScreen(
                         modifier = Modifier.width(LIBRARY_WIDTH).fillMaxHeight(),
                     )
                     VerticalDivider()
-                    EditorCanvas(state, dashboard, geometry, Modifier.weight(1f).fillMaxHeight())
-                    VerticalDivider()
-                    WidgetProperties(
-                        state,
-                        dashboard,
-                        board,
-                        actions,
-                        Modifier.width(PROPERTIES_WIDTH).fillMaxHeight(),
-                    )
+                    Column(Modifier.weight(1f).fillMaxHeight()) {
+                        EditorCanvas(state, dashboard, geometry, Modifier.weight(1f).fillMaxWidth())
+                        HorizontalDivider()
+                        WidgetProperties(
+                            state,
+                            dashboard,
+                            board,
+                            actions,
+                            Modifier.fillMaxWidth().height(PROPERTIES_HEIGHT),
+                        )
+                    }
                 }
             }
             DragGhost(state, dashboard, root)
@@ -195,6 +234,6 @@ fun BoardEditorPage(
 }
 
 private val LIBRARY_WIDTH = 260.dp
-private val PROPERTIES_WIDTH = 320.dp
+private val PROPERTIES_HEIGHT = 320.dp
 private val BOTTOM_PANEL_HEIGHT = 300.dp
 private const val GHOST_ALPHA = 0.9f
