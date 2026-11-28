@@ -2,7 +2,7 @@ package dev.dache.core.security
 
 /**
  * A sign that the device's own protections are weakened, so another app or someone holding the phone could
- * read tokens more easily. Dache only warns about these; it never refuses to run.
+ * read tokens more easily. dache only warns about these; it never refuses to run.
  */
 enum class IntegritySignal {
     /** An `su` binary is on the usual paths. */

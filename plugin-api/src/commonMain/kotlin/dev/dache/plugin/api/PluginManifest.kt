@@ -5,7 +5,7 @@ import kotlinx.serialization.Serializable
 
 /**
  * A declarative provider plugin: which hosts it may call, how the token is sent, and how responses map onto
- * Dache's unified models. Manifests hold no code, so installing one can never run anything on the device.
+ * dache's unified models. Manifests hold no code, so installing one can never run anything on the device.
  */
 @Serializable
 data class PluginManifest(

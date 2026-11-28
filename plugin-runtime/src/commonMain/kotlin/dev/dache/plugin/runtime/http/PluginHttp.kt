@@ -244,7 +244,7 @@ internal class PluginHttp(
     private companion object {
         const val MAX_REDIRECTS = 5
         const val MAX_RATE_LIMIT_RETRIES = 2
-        const val USER_AGENT = "Dache (+https://github.com/drexfall/dache)"
+        const val USER_AGENT = "dache (+https://github.com/drexfall/dache)"
         const val UNAUTHORIZED = 401
         const val FORBIDDEN = 403
         const val NOT_FOUND = 404

@@ -49,7 +49,7 @@ class RegistryClient(
                 runCatching { Base64.decode(fetch("$indexUrl.sig").decodeToString().trim()) }
                     .getOrElse { throw RegistryException("The registry's signature is unreadable.", it) }
             if (publicKeys.none { verifyEd25519(bytes, signature, Base64.decode(it)) }) {
-                throw RegistryException("The registry index isn't signed by Dache's key.")
+                throw RegistryException("The registry index isn't signed by dache's key.")
             }
             val index =
                 try {
@@ -59,7 +59,7 @@ class RegistryClient(
                 }
             when {
                 index.indexVersion != RegistryIndex.CURRENT_VERSION ->
-                    throw RegistryException("This registry needs a newer version of Dache.")
+                    throw RegistryException("This registry needs a newer version of dache.")
                 index.serial < minSerial ->
                     throw RegistryException("The registry sent an older index than one already seen.")
             }

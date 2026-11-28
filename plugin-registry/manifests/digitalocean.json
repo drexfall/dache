@@ -4,7 +4,7 @@
   "id": "digitalocean",
   "name": "DigitalOcean",
   "version": "1.2.0",
-  "publisher": "Dache",
+  "publisher": "dache",
   "dashboardUrl": "https://cloud.digitalocean.com",
   "tokenUrl": "https://cloud.digitalocean.com/account/api/tokens",
   "tokenHelp": "Use custom scopes for account, droplet, app, domain and billing. Without one of the last four, only that part stays empty. Rebooting droplets and editing DNS need droplet:update, domain:update and domain:delete.",
