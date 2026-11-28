@@ -57,6 +57,7 @@ import dev.dache.app.preferences.PreferencesScreen
 import dev.dache.app.profiles.EditProfileActions
 import dev.dache.app.profiles.EditProfileScreen
 import dev.dache.app.profiles.ProfilesViewModel
+import dev.dache.app.profiles.profileName
 import dev.dache.app.resource.ResourceScreen
 import dev.dache.app.security.AppLockCard
 import dev.dache.app.security.AppLockController
@@ -82,6 +83,7 @@ import dev.dache.core.model.AccountSetting
 import dev.dache.core.model.ActionInfo
 import dev.dache.core.model.ActionTarget
 import dev.dache.core.model.ConnectedAccount
+import dev.dache.core.model.Profiles
 import dev.dache.core.model.ProviderIcon
 import dev.dache.core.model.ProviderId
 import dev.dache.core.model.Resource
@@ -113,14 +115,16 @@ fun DacheApp(
         val stackState = rememberSaveable(stateSaver = BackStackSaver) { mutableStateOf(listOf(Destination.Home)) }
         val platform = Platform(signals, backgroundChecks, lockAuthenticator, backRequests)
         if (lockAuthenticator == null) {
-            DacheContent(container, stackState, platform, securityCard = null)
+            ChooseProvidersFirst(container) { DacheContent(container, stackState, platform, securityCard = null) }
         } else {
             val lockState by container.appLock.state.collectAsStateWithLifecycle()
             when (lockState) {
                 LockState.LOADING -> LockLoading()
                 LockState.LOCKED -> LockGate(container.appLock, lockAuthenticator)
                 LockState.UNLOCKED ->
-                    DacheContent(container, stackState, platform) { AppLockSection(container, lockAuthenticator) }
+                    ChooseProvidersFirst(container) {
+                        DacheContent(container, stackState, platform) { AppLockSection(container, lockAuthenticator) }
+                    }
             }
         }
     }
@@ -152,15 +156,30 @@ private fun ActionDialogHost(viewModel: ActionsViewModel) {
 private fun backgroundCard(
     container: AppContainer,
     platform: BackgroundChecksPlatform?,
-): (@Composable () -> Unit)? = platform?.let { { BackgroundChecksSection(container, it) } }
+    onChooseAlerts: () -> Unit,
+): (@Composable () -> Unit)? = platform?.let { { BackgroundChecksSection(container, it, onChooseAlerts) } }
 
+/** The active profile's checks, naming the other profiles whose checks run alongside. */
 @Composable
 private fun BackgroundChecksSection(
     container: AppContainer,
     platform: BackgroundChecksPlatform,
+    onChooseAlerts: () -> Unit,
 ) {
     val settings by container.alertStore.alertSettings.collectAsStateWithLifecycle(AlertSettings())
-    BackgroundChecksCard(settings, platform.access, container::setAlertSettings, platform.footer)
+    val profiles by container.accountRepository.profiles.collectAsStateWithLifecycle(Profiles())
+    val others = profiles.all.filter { it.id != profiles.active.id }
+    val all by remember(
+        others,
+    ) { container.alertSettings(others.map { it.id }) }.collectAsStateWithLifecycle(emptyMap())
+    BackgroundChecksCard(
+        settings,
+        platform.access,
+        container::setAlertSettings,
+        platform.footer,
+        otherProfiles = others.filter { all[it.id]?.enabled == true }.map { profileName(it) },
+        onChooseAlerts = onChooseAlerts,
+    )
 }
 
 @Composable
@@ -386,7 +405,11 @@ private fun DacheContent(
                                 initialSelection = target.widgetId,
                                 onClose = { stack = stack.pop() },
                             )
-                        Destination.Plugins, is Destination.PluginSettings, Destination.ShareProfile ->
+                        Destination.Plugins,
+                        is Destination.PluginSettings,
+                        Destination.ShareProfile,
+                        Destination.Alerts,
+                        ->
                             ProfileToolPages(
                                 container,
                                 target,
@@ -396,6 +419,7 @@ private fun DacheContent(
                                     accountsViewModel.startAddingFrom(ProviderId(account.provider), account.settings)
                                 },
                                 confirmWithLock = confirmWithLock,
+                                alerts = platform.backgroundChecks,
                             )
                         Destination.EditProfile ->
                             EditProfileScreen(
@@ -406,7 +430,11 @@ private fun DacheContent(
                                 isRefreshing = state.isRefreshing,
                                 onRefresh = dashboardViewModel::refresh,
                                 onOpenMenu = onOpenMenu,
-                                alertsCard = backgroundCard(container, platform.backgroundChecks),
+                                alertsCard =
+                                    backgroundCard(
+                                        container,
+                                        platform.backgroundChecks,
+                                    ) { open(Destination.Alerts) },
                             )
                         Destination.Preferences ->
                             PreferencesScreen(

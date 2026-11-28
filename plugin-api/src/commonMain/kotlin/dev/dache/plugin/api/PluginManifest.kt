@@ -34,6 +34,8 @@ data class PluginManifest(
     val selfHosted: SelfHostedSpec? = null,
     /** Writes the plugin offers. Without any, the plugin only reads. */
     val actions: List<ActionSpec> = emptyList(),
+    /** What background checks can notify about. Needs manifest version 2. */
+    val alerts: List<AlertSpec> = emptyList(),
     /**
      * The provider's web dashboard, linked from each account and used for resources without a link of their own.
      * Required; nullable only so a manifest missing it is reported by the validator rather than the parser.

@@ -13,16 +13,12 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -61,6 +57,10 @@ import dev.dache.app.resources.widget_remove_title
 import dev.dache.app.resources.widget_save
 import dev.dache.app.status.StatusBanner
 import dev.dache.app.ui.components.ContextMenuArea
+import dev.dache.app.ui.components.DacheButton
+import dev.dache.app.ui.components.DacheIconButton
+import dev.dache.app.ui.components.DacheOutlinedButton
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.components.EmptyState
 import dev.dache.app.ui.layout.FormFactor
 import dev.dache.app.ui.layout.LocalFormFactor
@@ -128,7 +128,7 @@ fun BoardScreen(
         onOpenMenu = onOpenMenu,
         lastUpdated = state.lastUpdated,
         actions = {
-            IconButton(onClick = { onEdit(null) }) {
+            DacheIconButton(onClick = { onEdit(null) }) {
                 Icon(Icons.Filled.Edit, contentDescription = stringResource(Res.string.board_edit))
             }
             BoardMenu(onCustomize = { customizing = true }, onDelete = { deleting = true }.takeIf { canDelete })
@@ -140,7 +140,7 @@ fun BoardScreen(
                 title = stringResource(Res.string.overview_empty_title),
                 body = stringResource(Res.string.overview_empty_body),
             ) {
-                Button(onClick = onConnectAccount) { Text(stringResource(Res.string.action_connect_account)) }
+                DacheButton(onClick = onConnectAccount) { Text(stringResource(Res.string.action_connect_account)) }
             }
             return@PageScaffold
         }
@@ -155,7 +155,7 @@ fun BoardScreen(
                 title = stringResource(Res.string.board_empty_title),
                 body = stringResource(Res.string.board_empty_body),
             ) {
-                OutlinedButton(onClick = { onEdit(null) }) { Text(stringResource(Res.string.board_open_editor)) }
+                DacheOutlinedButton(onClick = { onEdit(null) }) { Text(stringResource(Res.string.board_open_editor)) }
             }
         } else {
             if (LocalFormFactor.current == FormFactor.COMPACT) {
@@ -219,7 +219,7 @@ private fun BoardMenu(
 ) {
     var open by remember { mutableStateOf(false) }
     Box {
-        IconButton(onClick = { open = true }) {
+        DacheIconButton(onClick = { open = true }) {
             Icon(Icons.Filled.MoreVert, contentDescription = stringResource(Res.string.board_more))
         }
         DropdownMenu(expanded = open, onDismissRequest = { open = false }) {
@@ -265,7 +265,7 @@ private fun CustomizeDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            DacheTextButton(
                 onClick = {
                     onConfirm(name, icon)
                     onDismiss()
@@ -273,7 +273,7 @@ private fun CustomizeDialog(
                 enabled = name.isNotBlank(),
             ) { Text(stringResource(Res.string.widget_save)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        dismissButton = { DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -289,12 +289,12 @@ private fun RemoveWidgetDialog(
         title = { Text(stringResource(Res.string.widget_remove_title, title)) },
         text = { Text(stringResource(Res.string.widget_remove_body)) },
         confirmButton = {
-            TextButton(onClick = {
+            DacheTextButton(onClick = {
                 onDismiss()
                 onConfirm()
             }) { Text(stringResource(Res.string.context_widget_remove)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        dismissButton = { DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -309,12 +309,12 @@ private fun DeleteDialog(
         title = { Text(stringResource(Res.string.board_delete_title, name)) },
         text = { Text(stringResource(Res.string.board_delete_body)) },
         confirmButton = {
-            TextButton(onClick = {
+            DacheTextButton(onClick = {
                 onDismiss()
                 onConfirm()
             }) { Text(stringResource(Res.string.board_delete)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        dismissButton = { DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -348,7 +348,7 @@ private fun ImportFailedDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         title = { Text(stringResource(Res.string.board_import_failed_title)) },
         text = { Text(stringResource(Res.string.board_import_failed_body)) },
-        confirmButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_ok)) } },
+        confirmButton = { DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_ok)) } },
     )
 }
 

@@ -11,10 +11,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -50,6 +48,8 @@ import dev.dache.app.resources.share_qr_too_large
 import dev.dache.app.resources.share_save_file
 import dev.dache.app.resources.share_scan
 import dev.dache.app.resources.share_title
+import dev.dache.app.ui.components.DacheOutlinedButton
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.layout.PageScaffold
 import org.jetbrains.compose.resources.stringResource
 
@@ -139,8 +139,8 @@ private fun ExportCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = actions::saveFile) { Text(stringResource(Res.string.share_save_file)) }
-                OutlinedButton(onClick = actions::copyText, enabled = qrText != null) {
+                DacheOutlinedButton(onClick = actions::saveFile) { Text(stringResource(Res.string.share_save_file)) }
+                DacheOutlinedButton(onClick = actions::copyText, enabled = qrText != null) {
                     Text(stringResource(Res.string.share_copy_text))
                 }
             }
@@ -159,8 +159,8 @@ private fun ImportCard(actions: SharingActions) {
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 verticalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                OutlinedButton(onClick = actions::scan) { Text(stringResource(Res.string.share_scan)) }
-                OutlinedButton(onClick = actions::openFile) { Text(stringResource(Res.string.share_open_file)) }
+                DacheOutlinedButton(onClick = actions::scan) { Text(stringResource(Res.string.share_scan)) }
+                DacheOutlinedButton(onClick = actions::openFile) { Text(stringResource(Res.string.share_open_file)) }
             }
             OutlinedTextField(
                 value = text,
@@ -169,7 +169,7 @@ private fun ImportCard(actions: SharingActions) {
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
-            TextButton(onClick = { actions.importText(text) }, enabled = text.isNotBlank()) {
+            DacheTextButton(onClick = { actions.importText(text) }, enabled = text.isNotBlank()) {
                 Text(stringResource(Res.string.share_import_text))
             }
         }
@@ -215,7 +215,7 @@ private fun ImportResultDialog(
                 if (result.needsToken.isNotEmpty()) {
                     Text(stringResource(Res.string.share_needs_token), style = MaterialTheme.typography.bodyMedium)
                     result.needsToken.forEach { account ->
-                        TextButton(onClick = { actions.connect(account) }) {
+                        DacheTextButton(onClick = { actions.connect(account) }) {
                             Text(stringResource(Res.string.share_connect, account.provider, account.displayName))
                         }
                     }
@@ -225,12 +225,14 @@ private fun ImportResultDialog(
                         stringResource(Res.string.share_plugins_to_install, result.pluginsToInstall.joinToString(", ")),
                         style = MaterialTheme.typography.bodyMedium,
                     )
-                    TextButton(onClick = actions::openPlugins) { Text(stringResource(Res.string.share_open_plugins)) }
+                    DacheTextButton(
+                        onClick = actions::openPlugins,
+                    ) { Text(stringResource(Res.string.share_open_plugins)) }
                 }
             }
         },
         confirmButton = {
-            TextButton(
+            DacheTextButton(
                 onClick = actions::dismissResult,
             ) { Text(stringResource(Res.string.share_done)) }
         },

@@ -58,7 +58,7 @@ class SchemaTest {
 
     @Test
     fun bundledManifestsPointAtIt() {
-        File("../../plugin-registry/manifests").listFiles { f -> f.extension == "json" }.orEmpty().forEach {
+        File("../../plugin-fixtures/manifests").listFiles { f -> f.extension == "json" }.orEmpty().forEach {
             assertTrue("\"\$schema\": \"../../schema/manifest.schema.json\"" in it.readText(), it.name)
         }
     }

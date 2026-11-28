@@ -15,7 +15,6 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Surface
@@ -43,6 +42,7 @@ import dev.dache.app.resources.nav_expand
 import dev.dache.app.resources.nav_problems
 import dev.dache.app.resources.nav_refresh_failed
 import dev.dache.app.ui.components.ContextMenuArea
+import dev.dache.app.ui.components.DacheIconButton
 import dev.dache.core.boards.Board
 import dev.dache.core.dashboard.DashboardState
 import dev.dache.core.dashboard.DashboardSummary
@@ -76,7 +76,7 @@ internal fun SidebarRail(
         modifier.fillMaxHeight().width(SIDEBAR_RAIL_WIDTH).padding(vertical = 16.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        IconButton(onClick = onExpand, modifier = Modifier.padding(bottom = 12.dp)) {
+        DacheIconButton(onClick = onExpand, modifier = Modifier.padding(bottom = 12.dp)) {
             Icon(Icons.Filled.Menu, contentDescription = stringResource(Res.string.nav_expand))
         }
         Column(

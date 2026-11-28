@@ -71,8 +71,6 @@ class PluginsViewModel(
             ::PluginsUiState,
         ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PluginsUiState())
 
-    val bundledIds: Set<String> get() = manager.bundledIds
-
     init {
         if (manager.registryStatus.value == RegistryStatus.Unchecked) checkRegistry()
     }

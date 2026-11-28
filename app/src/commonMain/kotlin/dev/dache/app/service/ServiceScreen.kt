@@ -10,7 +10,6 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -32,6 +31,7 @@ import dev.dache.app.resources.service_empty
 import dev.dache.app.resources.service_missing
 import dev.dache.app.resources.service_missing_permissions
 import dev.dache.app.resources.service_unavailable
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.components.Dimmed
 import dev.dache.app.ui.layout.AdaptiveGrid
 import dev.dache.app.ui.layout.PageScaffold
@@ -131,7 +131,7 @@ private fun PartlyLoaded(
                 )
             }
             if (missing.isNotEmpty()) {
-                TextButton(onClick = onOpenSettings) { Text(stringResource(Res.string.action_account_settings)) }
+                DacheTextButton(onClick = onOpenSettings) { Text(stringResource(Res.string.action_account_settings)) }
             }
         }
     }

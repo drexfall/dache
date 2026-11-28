@@ -1,7 +1,10 @@
 package dev.dache.app.navigation
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -12,10 +15,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Warning
-import androidx.compose.material3.Badge
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationDrawerItem
 import androidx.compose.material3.Text
@@ -27,6 +28,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -53,6 +55,7 @@ import dev.dache.app.service.pageTitle
 import dev.dache.app.service.problemsOn
 import dev.dache.app.ui.components.ContextMenuArea
 import dev.dache.app.ui.components.ContextMenuItem
+import dev.dache.app.ui.components.DacheIconButton
 import dev.dache.app.ui.components.ExpandableBody
 import dev.dache.app.ui.components.LocalLinkOpener
 import dev.dache.app.ui.components.OpenInNewIcon
@@ -114,7 +117,7 @@ fun Sidebar(
                     modifier = Modifier.weight(1f),
                 )
                 if (onToggleCollapsed != null) {
-                    IconButton(onClick = onToggleCollapsed) {
+                    DacheIconButton(onClick = onToggleCollapsed) {
                         Icon(Icons.Filled.Menu, contentDescription = stringResource(Res.string.nav_collapse))
                     }
                 }
@@ -168,6 +171,7 @@ private fun AccountItems(
         val problems = result?.snapshot?.let { DashboardSummary.from(listOf(it), now).problemCount } ?: 0
         ContextMenuArea(accountMenu(account, onSelect)) { menuActions ->
             NavigationDrawerItem(
+                shape = RectangleShape,
                 modifier = menuActions.semantics { stateText?.let { stateDescription = it } },
                 label = {
                     Column {
@@ -235,6 +239,7 @@ private fun BoardItems(
         val home = index == 0
         ContextMenuArea(boardMenu(board, onSelect)) { menuActions ->
             NavigationDrawerItem(
+                shape = RectangleShape,
                 label = { Text(board.name, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                 icon = { BoardIconImage(board.icon) },
                 selected = current == destination || (home && current == Destination.Home),
@@ -295,6 +300,7 @@ private fun ServicePageItems(
     pages.forEach { page ->
         val destination = Destination.Service(accountId, page.id)
         NavigationDrawerItem(
+            shape = RectangleShape,
             label = { Text(pageTitle(page), maxLines = 1, overflow = TextOverflow.Ellipsis) },
             selected = current == destination,
             onClick = { onSelect(destination) },
@@ -308,7 +314,20 @@ private fun ServicePageItems(
 private fun ProblemBadge(count: Int) {
     if (count <= 0) return
     val description = stringResource(Res.string.nav_problems, count)
-    Badge(modifier = Modifier.padding(start = 4.dp)) {
-        Text(count.toString(), modifier = Modifier.clearAndSetSemantics { contentDescription = description })
+    // Material's badge is always a pill; this is the same badge, square.
+    Box(
+        Modifier
+            .padding(start = 4.dp)
+            .defaultMinSize(minWidth = 16.dp, minHeight = 16.dp)
+            .background(MaterialTheme.colorScheme.error)
+            .padding(horizontal = 4.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            count.toString(),
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onError,
+            modifier = Modifier.clearAndSetSemantics { contentDescription = description },
+        )
     }
 }

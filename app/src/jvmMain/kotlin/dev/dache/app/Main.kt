@@ -37,7 +37,6 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -66,9 +65,7 @@ fun main(args: Array<String>) {
     val timerProblem = MutableStateFlow<String?>(null)
     // Keep the system's schedule in step with the setting, and its launcher pointing at this copy of dache.
     container.scope.launch(Dispatchers.IO) {
-        container.alertStore.alertSettings
-            .distinctUntilChanged()
-            .collect { timerProblem.value = platform.scheduler.apply(it) }
+        container.alertSchedule.collect { timerProblem.value = platform.scheduler.apply(it) }
     }
     val backgroundChecks =
         BackgroundChecksPlatform(platform.notifier) {
@@ -135,12 +132,8 @@ private fun runCheck(
     notifier: DesktopNotifier,
 ): Int =
     runBlocking {
-        if (!container.alertStore.alertSettings
-                .first()
-                .enabled
-        ) {
-            return@runBlocking 0
-        }
+        // Checks are scheduled while any profile has them on; each profile's own setting is checked in the run.
+        if (!container.alertSchedule.first().enabled) return@runBlocking 0
         val alerts = container.backgroundCheck.run()
         val hideDetails =
             container.settingsStore.appLock

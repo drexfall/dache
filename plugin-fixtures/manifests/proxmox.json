@@ -1,9 +1,9 @@
 {
   "$schema": "../../schema/manifest.schema.json",
-  "manifestVersion": 1,
+  "manifestVersion": 2,
   "id": "proxmox",
   "name": "Proxmox VE",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "publisher": "dache",
   "selfHosted": {
     "label": "Proxmox server",
@@ -93,6 +93,16 @@
       "resources": [
         "server"
       ]
+    }
+  ],
+  "alerts": [
+    {
+      "id": "guestOff",
+      "label": "Guest stopped",
+      "description": "A virtual machine or container is stopped.",
+      "kind": "server",
+      "statuses": ["OFF"],
+      "default": false
     }
   ]
 }

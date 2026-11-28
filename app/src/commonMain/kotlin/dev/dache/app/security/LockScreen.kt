@@ -7,7 +7,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Lock
-import androidx.compose.material3.Button
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -21,6 +20,7 @@ import dev.dache.app.resources.Res
 import dev.dache.app.resources.action_unlock
 import dev.dache.app.resources.lock_body
 import dev.dache.app.resources.lock_title
+import dev.dache.app.ui.components.DacheButton
 import org.jetbrains.compose.resources.stringResource
 
 /** Stands in for the whole app while it's locked, so nothing behind it is composed or readable. */
@@ -45,7 +45,7 @@ fun LockScreen(onUnlock: () -> Unit) {
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 textAlign = TextAlign.Center,
             )
-            Button(onClick = onUnlock) { Text(stringResource(Res.string.action_unlock)) }
+            DacheButton(onClick = onUnlock) { Text(stringResource(Res.string.action_unlock)) }
         }
     }
 }

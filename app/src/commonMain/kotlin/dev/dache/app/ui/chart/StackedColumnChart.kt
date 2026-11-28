@@ -167,7 +167,7 @@ private fun DrawScope.drawStack(
     visible.forEachIndexed { position, segment ->
         val top = stackBottom - (segment.values[index] / scale.max * plot.height).toFloat()
         if (position == visible.lastIndex) {
-            drawPath(topRoundedRect(left, top, left + barWidth, stackBottom, 4.dp.toPx()), segment.color)
+            drawRect(segment.color, topLeft = Offset(left, top), size = Size(barWidth, stackBottom - top))
         } else {
             val segmentTop = minOf(top + gap, stackBottom)
             drawRect(segment.color, topLeft = Offset(left, segmentTop), size = Size(barWidth, stackBottom - segmentTop))

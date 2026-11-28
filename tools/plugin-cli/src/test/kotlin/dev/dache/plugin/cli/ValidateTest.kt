@@ -12,7 +12,7 @@ class ValidateTest {
 
     @Test
     fun bundledManifestsAreValid() {
-        val manifests = File("../../plugin-registry/manifests").listFiles { f -> f.extension == "json" }.orEmpty()
+        val manifests = File("../../plugin-fixtures/manifests").listFiles { f -> f.extension == "json" }.orEmpty()
 
         assertTrue(manifests.isNotEmpty())
         manifests.forEach { assertTrue(validate(it).valid, validate(it).toString()) }
@@ -20,7 +20,7 @@ class ValidateTest {
 
     @Test
     fun reportsEveryProblemWithItsPath() {
-        val manifest = File("../../plugin-registry/manifests/netlify.json").readText()
+        val manifest = File("../../plugin-fixtures/manifests/netlify.json").readText()
         val broken = dir.resolve("broken.json")
         broken.writeText(manifest.replace("\"api.netlify.com\"]", "\"*.netlify.com\"]").replace("| date", ""))
 

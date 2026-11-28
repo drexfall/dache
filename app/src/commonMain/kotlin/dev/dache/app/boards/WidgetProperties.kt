@@ -16,7 +16,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -43,6 +42,7 @@ import dev.dache.app.resources.widget_range_days
 import dev.dache.app.resources.widget_remove
 import dev.dache.app.resources.widget_scope_all
 import dev.dache.app.resources.widget_scope_provider
+import dev.dache.app.ui.components.DacheIconButton
 import dev.dache.app.ui.theme.LocalChartColors
 import dev.dache.core.boards.Aggregation
 import dev.dache.core.boards.Board
@@ -173,7 +173,7 @@ private fun WidgetSection(
                 )
             }
         }
-        IconButton(onClick = { state.remove(widget.id) }) {
+        DacheIconButton(onClick = { state.remove(widget.id) }) {
             Icon(Icons.Filled.Delete, contentDescription = stringResource(Res.string.widget_remove, title))
         }
     }

@@ -14,6 +14,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.core.app.NotificationManagerCompat
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.lifecycleScope
+import dev.dache.android.alerts.NotificationCategories
 import dev.dache.app.DacheApp
 import dev.dache.app.alerts.BackgroundChecksPlatform
 import dev.dache.app.alerts.NotificationAccess
@@ -67,7 +68,7 @@ class MainActivity : FragmentActivity() {
         }
         val authenticator = BiometricLockAuthenticator(this)
         val integrity = AndroidIntegrityChecker(applicationContext)
-        val backgroundChecks = BackgroundChecksPlatform(notificationAccess)
+        val backgroundChecks = BackgroundChecksPlatform(notificationAccess, channels = NotificationCategories(this))
         setContent { DacheApp(container, authenticator, integrity, backgroundChecks) }
         // Only a fresh start: after rotation the intent is the same one, already handled.
         if (savedInstanceState == null) handleLink(intent)

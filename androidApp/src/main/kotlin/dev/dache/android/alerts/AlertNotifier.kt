@@ -1,8 +1,6 @@
 package dev.dache.android.alerts
 
 import android.Manifest
-import android.app.NotificationChannel
-import android.app.NotificationManager
 import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
@@ -14,11 +12,12 @@ import androidx.core.content.ContextCompat
 import dev.dache.android.MainActivity
 import dev.dache.android.R
 import dev.dache.core.alerts.Alert
-import dev.dache.core.alerts.AlertKind
+import dev.dache.core.model.Profile
 
 /**
- * Posts one notification per alert, grouped. With [show]'s hideDetails (the app lock's "hide names" option),
- * notifications say what kind of thing broke but not which, since they show on the lock screen.
+ * Posts one notification per alert on its profile's channel for its category, grouped per profile. With [show]'s
+ * hideDetails (the app lock's "hide names" option), notifications say what kind of thing broke but not which,
+ * since they show on the lock screen. Channels must exist first; see [NotificationCategories.sync].
  */
 class AlertNotifier(
     private val context: Context,
@@ -28,46 +27,61 @@ class AlertNotifier(
         hideDetails: Boolean,
     ) {
         if (alerts.isEmpty() || !canNotify()) return
-        createChannel(context)
         val manager = NotificationManagerCompat.from(context)
-        alerts.forEach { alert ->
+        // Several profiles say which one an alert came from.
+        val named =
+            alerts.map { it.profile.id }.distinct().size > 1 ||
+                alerts
+                    .first()
+                    .profile.name
+                    .isNotBlank()
+        alerts.groupBy { it.profile }.forEach { (profile, found) -> show(manager, profile, found, hideDetails, named) }
+    }
+
+    /** [found]'s notifications, grouped under a summary when there are several. */
+    private fun show(
+        manager: NotificationManagerCompat,
+        profile: Profile,
+        found: List<Alert>,
+        hideDetails: Boolean,
+        named: Boolean,
+    ) {
+        val group = "$GROUP.${profile.id}"
+        val channel = { alert: Alert -> NotificationCategories.channelId(profile.id, alert.categoryKey) }
+        val profileName = profile.name.ifBlank { context.getString(R.string.profile_default) }
+        found.forEach { alert ->
             val notification =
-                builder()
-                    .setContentTitle(if (hideDetails) genericTitle(alert.kind) else alert.title)
-                    .apply { if (!hideDetails) setContentText(alert.body) }
-                    .setGroup(GROUP)
+                builder(channel(alert))
+                    .setContentTitle(
+                        if (hideDetails) "${alert.provider.displayName}: ${alert.category.label}" else alert.title,
+                    ).apply {
+                        if (!hideDetails) setContentText(alert.body)
+                        if (named) setSubText(profileName)
+                    }.setGroup(group)
                     .build()
             notify(manager, alert.key.hashCode(), notification)
         }
-        if (alerts.size > 1) {
+        if (found.size > 1) {
             val summary =
-                builder()
+                builder(channel(found.first()))
                     .setContentTitle(
-                        context.resources.getQuantityString(R.plurals.alerts_summary, alerts.size, alerts.size),
-                    ).setGroup(GROUP)
+                        context.resources.getQuantityString(R.plurals.alerts_summary, found.size, found.size),
+                    ).apply { if (named) setSubText(profileName) }
+                    .setGroup(group)
                     .setGroupSummary(true)
                     .build()
-            notify(manager, SUMMARY_ID, summary)
+            notify(manager, group.hashCode(), summary)
         }
     }
 
-    private fun builder(): NotificationCompat.Builder =
+    private fun builder(channel: String): NotificationCompat.Builder =
         NotificationCompat
-            .Builder(context, CHANNEL_ID)
+            .Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_dache)
             .setContentIntent(openApp())
             .setAutoCancel(true)
             .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
             .setCategory(NotificationCompat.CATEGORY_STATUS)
-
-    private fun genericTitle(kind: AlertKind): String =
-        context.getString(
-            when (kind) {
-                AlertKind.DEPLOY_FAILED -> R.string.alert_deploy_failed
-                AlertKind.MONITOR_DOWN -> R.string.alert_monitor_down
-                AlertKind.CI_FAILED -> R.string.alert_ci_failed
-            },
-        )
 
     private fun openApp(): PendingIntent =
         PendingIntent.getActivity(
@@ -94,19 +108,7 @@ class AlertNotifier(
         if (canNotify()) manager.notify(id, notification)
     }
 
-    companion object {
-        private const val CHANNEL_ID = "alerts"
-        private const val GROUP = "dev.dache.alerts"
-        private const val SUMMARY_ID = 0
-
-        fun createChannel(context: Context) {
-            val channel =
-                NotificationChannel(
-                    CHANNEL_ID,
-                    context.getString(R.string.alerts_channel),
-                    NotificationManager.IMPORTANCE_DEFAULT,
-                ).apply { description = context.getString(R.string.alerts_channel_description) }
-            context.getSystemService(NotificationManager::class.java).createNotificationChannel(channel)
-        }
+    private companion object {
+        const val GROUP = "dev.dache.alerts"
     }
 }

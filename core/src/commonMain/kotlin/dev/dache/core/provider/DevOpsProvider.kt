@@ -5,6 +5,7 @@ import dev.dache.core.model.AccountSetting
 import dev.dache.core.model.ActionInfo
 import dev.dache.core.model.ActionPreview
 import dev.dache.core.model.ActionRequest
+import dev.dache.core.model.AlertCategory
 import dev.dache.core.model.Capability
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderIcon
@@ -67,6 +68,9 @@ interface DevOpsProvider {
 
     /** The provider's public status, read without any account's token. */
     suspend fun fetchStatus(): Result<ProviderStatus> = Result.failure(UnsupportedOperationException("no status page"))
+
+    /** What background checks can notify about for this provider's accounts. */
+    val alertCategories: List<AlertCategory> get() = emptyList()
 
     /** Writes this provider offers. Most offer none. */
     val actions: List<ActionInfo> get() = emptyList()

@@ -23,9 +23,13 @@ import dev.dache.core.account.InMemoryProfileStore
 import dev.dache.core.actions.WriteLog
 import dev.dache.core.actions.WriteLogEntry
 import dev.dache.core.alerts.AlertSettings
+import dev.dache.core.alerts.ProfileAlertState
 import dev.dache.core.alerts.ProfileAlertStore
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.security.TokenKey
+import dev.dache.plugin.fixtures.FixturePlugins
+import dev.dache.plugin.registry.InstalledPlugin
+import dev.dache.plugin.registry.PluginSource
 import dev.dache.plugin.registry.PluginState
 import dev.dache.plugin.registry.PluginStore
 import dev.dache.plugin.runtime.http.createPluginHttpClient
@@ -65,10 +69,13 @@ fun TestHost(
 
 class InMemoryAlertStore : ProfileAlertStore {
     private val settings = MutableStateFlow(mapOf<String, AlertSettings>())
-    private var reported: Set<String>? = null
+    private var states = emptyMap<String, ProfileAlertState>()
 
     override fun alertSettings(profileId: String): Flow<AlertSettings> =
         settings.map { it[profileId] ?: AlertSettings() }
+
+    override fun alertSettings(profileIds: Collection<String>): Flow<Map<String, AlertSettings>> =
+        settings.map { own -> profileIds.associateWith { own[it] ?: AlertSettings() } }
 
     override suspend fun setAlertSettings(
         profileId: String,
@@ -77,10 +84,10 @@ class InMemoryAlertStore : ProfileAlertStore {
         this.settings.update { it + (profileId to settings) }
     }
 
-    override suspend fun reportedAlerts(): Set<String>? = reported
+    override suspend fun alertStates(): Map<String, ProfileAlertState> = states
 
-    override suspend fun setReportedAlerts(keys: Set<String>) {
-        reported = keys
+    override suspend fun setAlertStates(states: Map<String, ProfileAlertState>) {
+        this.states = states
     }
 }
 
@@ -99,12 +106,13 @@ class InMemoryPluginStore(
     override suspend fun update(transform: (PluginState) -> PluginState) = state.update(transform)
 }
 
-/** Every request fails with 404: the bundled plugins are real, so no account can refresh and no registry answers. */
+/** Every request fails with 404: the fixture plugins are real, so no account can refresh and no registry answers. */
 fun offlineClient(): HttpClient = createPluginHttpClient(MockEngine { respondError(HttpStatusCode.NotFound) })
 
 /**
- * A whole app graph in memory with the bundled plugins and no network. [accounts] are connected already, with a
- * token in the vault; the registry check isn't due, so nothing is fetched on start but the accounts themselves.
+ * A whole app graph in memory with the fixture plugins installed, as after the first-launch pick, and no network.
+ * [accounts] are connected already, with a token in the vault; the registry check isn't due, so nothing is fetched
+ * on start but the accounts themselves.
  */
 fun testContainer(
     accounts: List<ConnectedAccount> = emptyList(),
@@ -126,9 +134,16 @@ fun testContainer(
                 settings = settings,
                 alerts = InMemoryAlertStore(),
                 writeLog = InMemoryWriteLog(),
-                plugins = InMemoryPluginStore(PluginState(lastCheckedMillis = System.currentTimeMillis())),
+                plugins = InMemoryPluginStore(fixturePlugins().copy(lastCheckedMillis = System.currentTimeMillis())),
             ),
         scope = scope,
         httpClient = offlineClient(),
     )
 }
+
+/** Every fixture plugin installed from the registry, as a user who picked them on first launch has them. */
+fun fixturePlugins(): PluginState =
+    PluginState(
+        installed = FixturePlugins.json.values.map { InstalledPlugin(it, PluginSource.REGISTRY, "fixture") },
+        providersChosen = true,
+    )

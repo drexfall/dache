@@ -19,16 +19,13 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.ListItem
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -55,11 +52,9 @@ import dev.dache.app.resources.plugin_file_unreadable
 import dev.dache.app.resources.plugin_link_label
 import dev.dache.app.resources.plugin_off
 import dev.dache.app.resources.plugin_open_settings
-import dev.dache.app.resources.plugin_remove_body_bundled
 import dev.dache.app.resources.plugin_remove_body_only
 import dev.dache.app.resources.plugin_remove_description
 import dev.dache.app.resources.plugin_remove_title
-import dev.dache.app.resources.plugin_source_bundled
 import dev.dache.app.resources.plugin_source_registry
 import dev.dache.app.resources.plugin_source_sideloaded
 import dev.dache.app.resources.plugin_unverified
@@ -77,6 +72,9 @@ import dev.dache.app.resources.plugins_sideload
 import dev.dache.app.resources.plugins_sideload_body
 import dev.dache.app.resources.plugins_title
 import dev.dache.app.resources.plugins_updates
+import dev.dache.app.ui.components.DacheIconButton
+import dev.dache.app.ui.components.DacheOutlinedButton
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.components.Paged
 import dev.dache.app.ui.layout.PageScaffold
 import dev.dache.app.ui.theme.LocalStatusColors
@@ -155,25 +153,18 @@ fun PluginsScreen(
         )
     }
     removing?.let { plugin ->
-        val bundled = plugin.id in viewModel.bundledIds
         AlertDialog(
             onDismissRequest = { removing = null },
             title = { Text(stringResource(Res.string.plugin_remove_title, plugin.manifest.name)) },
-            text = {
-                Text(
-                    stringResource(
-                        if (bundled) Res.string.plugin_remove_body_bundled else Res.string.plugin_remove_body_only,
-                    ),
-                )
-            },
+            text = { Text(stringResource(Res.string.plugin_remove_body_only)) },
             confirmButton = {
-                TextButton(onClick = {
+                DacheTextButton(onClick = {
                     viewModel.remove(plugin)
                     removing = null
                 }) { Text(stringResource(Res.string.action_remove)) }
             },
             dismissButton = {
-                TextButton(
+                DacheTextButton(
                     onClick = { removing = null },
                 ) { Text(stringResource(Res.string.action_cancel)) }
             },
@@ -205,7 +196,7 @@ private fun RegistryCard(
                 }
             },
             trailingContent = {
-                TextButton(onClick = onCheck, enabled = status != RegistryStatus.Checking) {
+                DacheTextButton(onClick = onCheck, enabled = status != RegistryStatus.Checking) {
                     Text(stringResource(Res.string.action_check_now))
                 }
             },
@@ -222,7 +213,6 @@ private fun InstalledRow(
 ) {
     val source =
         when (plugin.source) {
-            PluginSource.BUNDLED -> Res.string.plugin_source_bundled
             PluginSource.REGISTRY -> Res.string.plugin_source_registry
             PluginSource.SIDELOADED -> Res.string.plugin_source_sideloaded
         }
@@ -251,13 +241,11 @@ private fun InstalledRow(
             }
         },
         trailingContent = {
-            if (plugin.source != PluginSource.BUNDLED) {
-                IconButton(onClick = onRemove) {
-                    Icon(
-                        Icons.Filled.Delete,
-                        contentDescription = stringResource(Res.string.plugin_remove_description, manifest.name),
-                    )
-                }
+            DacheIconButton(onClick = onRemove) {
+                Icon(
+                    Icons.Filled.Delete,
+                    contentDescription = stringResource(Res.string.plugin_remove_description, manifest.name),
+                )
             }
         },
     )
@@ -296,7 +284,11 @@ private fun UpdateRow(
                 }
             }
         },
-        trailingContent = { OutlinedButton(onClick = onUpdate) { Text(stringResource(Res.string.action_update)) } },
+        trailingContent = {
+            DacheOutlinedButton(
+                onClick = onUpdate,
+            ) { Text(stringResource(Res.string.action_update)) }
+        },
     )
 }
 
@@ -317,7 +309,11 @@ private fun AvailableRow(
                 ).joinToString(" · "),
             )
         },
-        trailingContent = { OutlinedButton(onClick = onInstall) { Text(stringResource(Res.string.action_install)) } },
+        trailingContent = {
+            DacheOutlinedButton(
+                onClick = onInstall,
+            ) { Text(stringResource(Res.string.action_install)) }
+        },
     )
 }
 
@@ -360,13 +356,13 @@ private fun SideloadCard(
                     modifier = Modifier.fillMaxWidth(),
                 )
                 FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton(
+                    DacheOutlinedButton(
                         onClick = { viewModel.installFromLink(link) },
                         enabled = !busy && link.isNotBlank(),
                     ) {
                         Text(stringResource(Res.string.action_install_link))
                     }
-                    OutlinedButton(onClick = pickFile, enabled = !busy) {
+                    DacheOutlinedButton(onClick = pickFile, enabled = !busy) {
                         Text(stringResource(Res.string.action_choose_file))
                     }
                 }

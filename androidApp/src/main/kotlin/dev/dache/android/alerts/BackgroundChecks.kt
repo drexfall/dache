@@ -9,24 +9,23 @@ import androidx.work.PeriodicWorkRequestBuilder
 import androidx.work.WorkManager
 import androidx.work.WorkerParameters
 import dev.dache.android.DacheApplication
+import dev.dache.core.alerts.AlertSchedule
 import dev.dache.core.alerts.AlertSettings
 import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
 
-/** One background check: refresh, then notify about anything new. */
+/** One background check: refresh each profile that is due, then notify about anything new on its channels. */
 class BackgroundCheckWorker(
     context: Context,
     params: WorkerParameters,
 ) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val container = (applicationContext as DacheApplication).container
-        if (!container.alertStore.alertSettings
-                .first()
-                .enabled
-        ) {
-            return Result.success()
-        }
+        // Scheduled while any profile has checks on; each profile's own setting is checked in the run.
+        if (!container.alertSchedule.first().enabled) return Result.success()
         val alerts = container.backgroundCheck.run()
+        // A plugin installed or a category switched on since the app last ran needs its channel first.
+        (applicationContext as DacheApplication).syncNotificationCategories()
         val hideDetails =
             container.settingsStore.appLock
                 .first()
@@ -39,17 +38,20 @@ class BackgroundCheckWorker(
 object BackgroundChecks {
     private const val WORK_NAME = "dache-background-check"
 
-    /** Runs checks every [AlertSettings.intervalMinutes] while there is a network, or stops them. */
+    /**
+     * Runs checks every [AlertSchedule.intervalMinutes], the most frequent profile's interval, while there is a
+     * network, or stops them when no profile has them on. Each run checks only the profiles that are due.
+     */
     fun schedule(
         context: Context,
-        settings: AlertSettings,
+        schedule: AlertSchedule,
     ) {
         val work = WorkManager.getInstance(context)
-        if (!settings.enabled) {
+        if (!schedule.enabled) {
             work.cancelUniqueWork(WORK_NAME)
             return
         }
-        val interval = settings.intervalMinutes.coerceAtLeast(AlertSettings.MIN_INTERVAL_MINUTES).toLong()
+        val interval = schedule.intervalMinutes.coerceAtLeast(AlertSettings.MIN_INTERVAL_MINUTES).toLong()
         val request =
             PeriodicWorkRequestBuilder<BackgroundCheckWorker>(interval, TimeUnit.MINUTES)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())

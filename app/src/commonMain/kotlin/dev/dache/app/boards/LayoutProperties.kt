@@ -11,13 +11,13 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedIconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.RectangleShape
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -40,6 +40,7 @@ import dev.dache.app.resources.widget_shorter
 import dev.dache.app.resources.widget_taller
 import dev.dache.app.resources.widget_wider
 import dev.dache.app.resources.widget_width_columns
+import dev.dache.app.ui.components.DacheIconButton
 import dev.dache.app.ui.theme.LocalChartColors
 import dev.dache.core.boards.BoardGrid
 import dev.dache.core.boards.Orientation
@@ -126,7 +127,9 @@ private fun Nudge(
     enabled: Boolean = true,
     onClick: () -> Unit,
 ) {
-    OutlinedIconButton(onClick = onClick, enabled = enabled) { Icon(icon, contentDescription = label) }
+    OutlinedIconButton(onClick = onClick, enabled = enabled, shape = RectangleShape) {
+        Icon(icon, contentDescription = label)
+    }
 }
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -140,7 +143,7 @@ private fun Stepper(
 ) {
     Row(verticalAlignment = Alignment.CenterVertically) {
         Text(label, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
-        IconButton(
+        DacheIconButton(
             onClick = { less.second?.invoke() },
             enabled = less.second != null,
             modifier = Modifier.semantics { contentDescription = less.first },
@@ -151,7 +154,7 @@ private fun Stepper(
             textAlign = TextAlign.Center,
             style = MaterialTheme.typography.bodyMedium,
         )
-        IconButton(
+        DacheIconButton(
             onClick = { more.second?.invoke() },
             enabled = more.second != null,
             modifier = Modifier.semantics { contentDescription = more.first },

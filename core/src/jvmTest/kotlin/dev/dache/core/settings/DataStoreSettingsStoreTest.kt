@@ -4,7 +4,10 @@ import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import dev.dache.core.alerts.AlertSettings
+import dev.dache.core.alerts.ProfileAlertState
 import dev.dache.core.security.IntegritySignal
 import dev.dache.core.security.IntegrityWarningSettings
 import kotlinx.coroutines.flow.first
@@ -14,7 +17,9 @@ import java.nio.file.Files
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFalse
+import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 class DataStoreSettingsStoreTest {
     @Test
@@ -59,6 +64,42 @@ class DataStoreSettingsStoreTest {
         }
 
     @Test
+    fun settingsSavedWithASwitchPerKindReadAsCategoryOverrides() =
+        runTest {
+            val file = Files.createTempDirectory("dache-settings").resolve("settings.preferences_pb").toString()
+            val dataStore = PreferenceDataStoreFactory.createWithPath(produceFile = { file.toPath() })
+            // A profile's settings as builds before alert categories wrote them.
+            dataStore.edit {
+                it[stringPreferencesKey("alerts_by_profile")] =
+                    """{"work":{"enabled":true,"intervalMinutes":30,"monitors":false}}"""
+            }
+
+            assertEquals(
+                AlertSettings(enabled = true, intervalMinutes = 30, overrides = mapOf("*/monitorDown" to false)),
+                DataStoreSettingsStore(dataStore).alertSettings("work").first(),
+            )
+        }
+
+    @Test
+    fun checkStatesReplaceTheReportedSetFromBeforeProfiles() =
+        runTest {
+            val file = Files.createTempDirectory("dache-settings").resolve("settings.preferences_pb").toString()
+            val dataStore = PreferenceDataStoreFactory.createWithPath(produceFile = { file.toPath() })
+            dataStore.edit {
+                it[stringSetPreferencesKey("reported_alerts")] =
+                    setOf("MONITOR_DOWN|a|uptimerobot|MONITOR|api|")
+            }
+            val store = DataStoreSettingsStore(dataStore)
+            assertEquals(setOf("MONITOR_DOWN|a|uptimerobot|MONITOR|api|"), store.legacyReported())
+
+            val states = mapOf("work" to ProfileAlertState(setOf("k"), Instant.parse("2026-11-15T10:00:00Z")))
+            store.setAlertStates(states)
+
+            assertEquals(states, store.alertStates())
+            assertNull(store.legacyReported())
+        }
+
+    @Test
     fun eachProfileKeepsItsOwnAlertSettingsStartingFromTheSharedOnes() =
         runTest {
             val file = Files.createTempDirectory("dache-settings").resolve("settings.preferences_pb").toString()
@@ -67,15 +108,19 @@ class DataStoreSettingsStoreTest {
             dataStore.edit {
                 it[booleanPreferencesKey("alerts")] = true
                 it[intPreferencesKey("alert_interval_minutes")] = 60
+                it[booleanPreferencesKey("alert_ci")] = false
             }
             val store = DataStoreSettingsStore(dataStore)
-            val shared = AlertSettings(enabled = true, intervalMinutes = 60)
+            // A kind switched off then is its category switched off for every plugin now.
+            val shared = AlertSettings(enabled = true, intervalMinutes = 60, overrides = mapOf("*/ciFailed" to false))
 
             assertEquals(shared, store.alertSettings("work").first())
             assertEquals(shared, store.alertSettings("home").first())
 
-            store.setAlertSettings("work", AlertSettings(enabled = false, ci = false))
-            assertEquals(AlertSettings(enabled = false, ci = false), store.alertSettings("work").first())
+            val own = AlertSettings(enabled = false, overrides = mapOf("github/ciFailed" to true))
+            store.setAlertSettings("work", own)
+            assertEquals(own, store.alertSettings("work").first())
+            assertEquals(mapOf("work" to own, "home" to shared), store.alertSettings(listOf("work", "home")).first())
             assertEquals(shared, store.alertSettings("home").first(), "another profile keeps what it had")
 
             store.keepProfiles(setOf("home"))

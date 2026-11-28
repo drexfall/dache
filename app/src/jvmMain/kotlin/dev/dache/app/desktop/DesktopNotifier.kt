@@ -2,7 +2,6 @@ package dev.dache.app.desktop
 
 import dev.dache.app.alerts.NotificationAccess
 import dev.dache.core.alerts.Alert
-import dev.dache.core.alerts.AlertKind
 
 /** Shows background check alerts on the desktop, and says whether it can. */
 interface DesktopNotifier : NotificationAccess {
@@ -13,10 +12,14 @@ interface DesktopNotifier : NotificationAccess {
     )
 }
 
-/** What a notification says when names are hidden. */
-fun genericTitle(kind: AlertKind): String =
-    when (kind) {
-        AlertKind.DEPLOY_FAILED -> "A deploy failed"
-        AlertKind.MONITOR_DOWN -> "A monitor is down"
-        AlertKind.CI_FAILED -> "A CI run failed"
-    }
+/**
+ * A notification's title: the alert's own, or with [hideDetails] only its provider and category. A named profile
+ * leads, so alerts of several profiles can be told apart.
+ */
+fun notificationTitle(
+    alert: Alert,
+    hideDetails: Boolean,
+): String {
+    val title = if (hideDetails) "${alert.provider.displayName}: ${alert.category.label}" else alert.title
+    return if (alert.profile.name.isBlank()) title else "${alert.profile.name} · $title"
+}

@@ -48,7 +48,10 @@ data class ImportResult(
     val profile: Profile,
     /** Accounts that came without a token, or whose token the provider refused: they need one entered. */
     val needsToken: List<SharedAccount>,
-    /** Plugins the setup used that aren't installed here; the user installs them, so they're checked as usual. */
+    /**
+     * Plugins the setup used that aren't installed here, its accounts' included; the user installs them, so they're
+     * checked as usual.
+     */
     val pluginsToInstall: List<String>,
 )
 
@@ -103,10 +106,7 @@ class ConfigSharing(
                 SharedPlugins(
                     off = plugins.choices.off.first(),
                     hiddenPages = plugins.choices.hiddenPages.first(),
-                    installed =
-                        plugins.plugins.value
-                            .map { it.id }
-                            .filter { it !in plugins.bundledIds },
+                    installed = plugins.plugins.value.map { it.id },
                 ),
             alerts = alerts.alertSettings.first(),
         )
@@ -203,7 +203,13 @@ class ConfigSharing(
         return ImportResult(
             profile = profile,
             needsToken = needsToken.map { it.copy(token = null) },
-            pluginsToInstall = config.plugins.installed.filter { it !in installed },
+            // A setup from before the app stopped shipping plugins lists only the extra ones; its accounts name
+            // the rest.
+            pluginsToInstall =
+                (config.plugins.installed + config.accounts.map { it.provider }).distinct().filter {
+                    it !in
+                        installed
+                },
         )
     }
 

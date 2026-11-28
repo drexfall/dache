@@ -29,7 +29,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -67,6 +66,7 @@ import dev.dache.app.resources.profile_next
 import dev.dache.app.resources.profile_open_menu
 import dev.dache.app.resources.profile_share
 import dev.dache.app.resources.profile_switcher_description
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.core.model.Profile
 import dev.dache.core.model.Profiles
 import dev.dache.core.model.ProviderIcon
@@ -273,8 +273,8 @@ private fun ProfileNameDialog(
                 singleLine = true,
             )
         },
-        confirmButton = { TextButton(onClick = submit, enabled = name.isNotBlank()) { Text(confirmLabel) } },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        confirmButton = { DacheTextButton(onClick = submit, enabled = name.isNotBlank()) { Text(confirmLabel) } },
+        dismissButton = { DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 
@@ -298,12 +298,12 @@ private fun DeleteProfileDialog(
             )
         },
         confirmButton = {
-            TextButton(onClick = {
+            DacheTextButton(onClick = {
                 onConfirm()
                 onDismiss()
             }) { Text(stringResource(Res.string.profile_delete)) }
         },
-        dismissButton = { TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
+        dismissButton = { DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) } },
     )
 }
 

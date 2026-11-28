@@ -2,11 +2,14 @@ package dev.dache.core.provider.mock
 
 import dev.dache.core.account.tokenKey
 import dev.dache.core.model.AccountInfo
+import dev.dache.core.model.AlertCategory
+import dev.dache.core.model.AlertImportance
 import dev.dache.core.model.Capability
 import dev.dache.core.model.ConnectedAccount
 import dev.dache.core.model.ProviderError
 import dev.dache.core.model.ProviderId
 import dev.dache.core.model.ProviderSnapshot
+import dev.dache.core.model.ResourceKind
 import dev.dache.core.provider.DevOpsProvider
 import dev.dache.core.security.TokenVault
 import kotlinx.coroutines.delay
@@ -28,6 +31,24 @@ class MockProvider(
     private val latency: Duration = 400.milliseconds,
 ) : DevOpsProvider {
     override val capabilities: Set<Capability> = MockFixtures.capabilities(id)
+
+    /** The categories the registry's plugins declare for what this provider serves. */
+    override val alertCategories: List<AlertCategory> =
+        listOfNotNull(
+            AlertCategory("deployFailed", "Deploy failed", null, ResourceKind.SITE, null, setOf("FAILED"))
+                .takeIf { Capability.SITES in capabilities },
+            AlertCategory("ciFailed", "CI failed", null, ResourceKind.CI_RUN, null, setOf("FAILED"))
+                .takeIf { Capability.CI in capabilities },
+            AlertCategory(
+                "monitorDown",
+                "Monitor down",
+                null,
+                ResourceKind.MONITOR,
+                null,
+                setOf("DOWN"),
+                importance = AlertImportance.HIGH,
+            ).takeIf { Capability.MONITORS in capabilities },
+        )
 
     override suspend fun validateCredentials(
         token: String,

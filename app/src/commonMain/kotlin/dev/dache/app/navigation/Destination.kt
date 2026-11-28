@@ -27,6 +27,9 @@ sealed interface Destination {
     /** Sharing the active profile's setup, and importing one as a new profile. */
     data object ShareProfile : Destination
 
+    /** Which of the active profile's alerts notify, provider by provider. */
+    data object Alerts : Destination
+
     /** The active profile's plugins, the registry and sideloading. */
     data object Plugins : Destination
 
@@ -154,6 +157,7 @@ val Destination.accountId: String?
             Destination.EditProfile,
             Destination.Preferences,
             Destination.ShareProfile,
+            Destination.Alerts,
             Destination.Plugins,
             is Destination.PluginSettings,
             is Destination.Board,
@@ -174,6 +178,7 @@ private fun Destination.tokens(): List<String> =
         Destination.EditProfile -> listOf("profile")
         Destination.Preferences -> listOf("preferences")
         Destination.ShareProfile -> listOf("share")
+        Destination.Alerts -> listOf("alerts")
         Destination.Plugins -> listOf("plugins")
         is Destination.PluginSettings -> listOf("plugin", pluginId)
         is Destination.Account -> listOf("account", accountId)
@@ -205,6 +210,7 @@ private val PAGES =
         "accounts" to Destination.EditProfile,
         "preferences" to Destination.Preferences,
         "share" to Destination.ShareProfile,
+        "alerts" to Destination.Alerts,
         "plugins" to Destination.Plugins,
     )
 

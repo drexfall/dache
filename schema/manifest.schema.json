@@ -46,6 +46,49 @@
       ],
       "additionalProperties": false
     },
+    "AlertSpec": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "kind": {
+          "type": "string"
+        },
+        "service": {
+          "type": "string"
+        },
+        "statuses": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "default": {
+          "type": "boolean"
+        },
+        "importance": {
+          "enum": [
+            "high",
+            "default",
+            "low"
+          ]
+        }
+      },
+      "required": [
+        "id",
+        "label",
+        "kind",
+        "statuses"
+      ],
+      "additionalProperties": false
+    },
     "AuthSpec": {
       "oneOf": [
         {
@@ -392,6 +435,12 @@
           "type": "array",
           "items": {
             "$ref": "#/$defs/ActionSpec"
+          }
+        },
+        "alerts": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/AlertSpec"
           }
         },
         "dashboardUrl": {

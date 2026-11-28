@@ -11,15 +11,12 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -40,6 +37,9 @@ import dev.dache.app.resources.setting_from_setup_warning
 import dev.dache.app.resources.setting_optional_label
 import dev.dache.app.resources.token_label
 import dev.dache.app.resources.trust_certificate_body
+import dev.dache.app.ui.components.DacheButton
+import dev.dache.app.ui.components.DacheOutlinedButton
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.app.ui.components.ExternalLinkButton
 import dev.dache.app.ui.components.errorMessage
 import dev.dache.app.ui.components.secureDialogProperties
@@ -80,8 +80,8 @@ fun AddAccountFlow(
                 Text(stringResource(Res.string.add_account_title), style = MaterialTheme.typography.titleLarge)
                 form()
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End)) {
-                    TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
-                    Button(
+                    DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
+                    DacheButton(
                         onClick = onSubmit,
                         enabled = state.canSubmit,
                     ) { Text(stringResource(Res.string.action_connect)) }
@@ -94,13 +94,13 @@ fun AddAccountFlow(
             title = { Text(stringResource(Res.string.add_account_title)) },
             text = { Column(Modifier.verticalScroll(rememberScrollState())) { form() } },
             confirmButton = {
-                TextButton(
+                DacheTextButton(
                     onClick = onSubmit,
                     enabled = state.canSubmit,
                 ) { Text(stringResource(Res.string.action_connect)) }
             },
             dismissButton = {
-                TextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
+                DacheTextButton(onClick = onDismiss) { Text(stringResource(Res.string.action_cancel)) }
             },
             properties = secureDialogProperties(),
         )
@@ -198,6 +198,8 @@ private fun TrustCertificate(
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(Res.string.trust_certificate_body), style = MaterialTheme.typography.bodySmall)
         Text(fingerprint, fontFamily = FontFamily.Monospace, style = MaterialTheme.typography.bodySmall)
-        OutlinedButton(onClick = { onTrust(fingerprint) }) { Text(stringResource(Res.string.action_trust_certificate)) }
+        DacheOutlinedButton(
+            onClick = { onTrust(fingerprint) },
+        ) { Text(stringResource(Res.string.action_trust_certificate)) }
     }
 }

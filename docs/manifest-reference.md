@@ -21,7 +21,7 @@ A manifest declares the exact hosts it may call (HTTPS only, checked on every re
 
 ## Expressions
 
-Expressions are a dot path into the response (`build_settings.repo_url`, `items.0.id`) followed by pipes: `host`, `lower`, `date`, `millis`, `avg` (the mean of a list of numbers) and `default:<text>`. A `key=value` segment keeps the array items whose key has that value (`networks.v4.type=public.0.ip_address`). See `plugin-registry/manifests/netlify.json` for a complete example.
+Expressions are a dot path into the response (`build_settings.repo_url`, `items.0.id`) followed by pipes: `host`, `lower`, `date`, `millis`, `avg` (the mean of a list of numbers) and `default:<text>`. A `key=value` segment keeps the array items whose key has that value (`networks.v4.type=public.0.ip_address`). See `plugin-fixtures/manifests/netlify.json` for a complete example.
 
 ## Paging
 
@@ -54,6 +54,38 @@ Each resource, nested request and the validate request can name the token `permi
 ## Pages
 
 `pages` splits an account into pages beside its dashboard, e.g. `{ "id": "dns", "title": "DNS", "resources": ["domain", "dnsRecord"] }`, naming kinds and service ids. Every resource must be on a page; without `pages`, each kind and service gets its own.
+
+## Alerts
+
+`alerts` lists what background checks can notify about. Each alert is a category users switch on and off per profile on the Alerts page, reached from Edit profile. On Android each one is also a notification category, under a group for the profile, so the system settings can silence it or change its sound. Alerts need `"manifestVersion": 2`; manifests without them can stay on version 1.
+
+```json
+"alerts": [
+  {
+    "id": "deployFailed",
+    "label": "Deploy failed",
+    "description": "The latest deploy of a site failed.",
+    "kind": "site",
+    "statuses": ["FAILED"],
+    "importance": "high"
+  }
+]
+```
+
+- `id`: stable, unique in the manifest, `[a-z][A-Za-z0-9]*`. Users' choices are stored under `plugin/id`, so renaming it resets them.
+- `label`: names the event. It labels the switch and heads each notification (`Deploy failed: my-site`).
+- `kind` and `statuses`: the alert fires for each resource of that kind whose status is listed.
+  - `site`: the site's latest deploy (`DeployStatus`).
+  - `ciRun`: the latest run of each workflow (`DeployStatus`).
+  - `monitor`: `MonitorStatus`.
+  - `server`: `ServerStatus`.
+  - `service`: `ServiceStatus`. Set `service` to a service id to watch only that one.
+  - `domain`: any of the domain's certificates (`CertificateStatus`).
+  - The plugin must list a resource of the kind.
+- `default` (default `true`): whether the alert is on before the user chooses. Set it to `false` for states that are often intentional, such as a server switched off.
+- `importance`: `high` sounds and peeks onto the screen, `default` is a normal notification, `low` is silent.
+
+A problem alerts once, when it first appears, and again only after it has cleared. When a plugin update adds an alert, the first check after the update records what is already wrong instead of notifying about it.
 
 ## Rate limits
 

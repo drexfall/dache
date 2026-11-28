@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -12,6 +11,7 @@ import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.actions_deployment
 import dev.dache.app.resources.actions_heading
+import dev.dache.app.ui.components.DacheOutlinedButton
 import dev.dache.app.ui.components.relativeTime
 import dev.dache.core.model.ActionInfo
 import dev.dache.core.model.ActionTarget
@@ -87,7 +87,7 @@ private fun ActionButton(
     action: ActionInfo,
     onClick: () -> Unit,
 ) {
-    OutlinedButton(onClick = onClick) {
+    DacheOutlinedButton(onClick = onClick) {
         Text(
             action.label,
             color = if (action.destructive) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,

@@ -2,6 +2,7 @@ package dev.dache.plugin.registry
 
 import dev.dache.core.model.Profile
 import dev.dache.core.provider.DevOpsProvider
+import dev.dache.core.provider.ProfileProviders
 import dev.dache.core.provider.ProviderCatalog
 import dev.dache.core.provider.ProviderChoices
 import dev.dache.plugin.api.AuthSpec
@@ -22,7 +23,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlin.time.Clock
 
-/** A plugin the app can use: bundled, or installed over a bundled one or on its own. */
+/** A plugin the app can use: installed from the signed registry, or from a file. */
 data class Plugin(
     val manifest: PluginManifest,
     val source: PluginSource,
@@ -80,17 +81,16 @@ sealed interface RegistryStatus {
 }
 
 /**
- * Keeps [catalog] in step with the bundled plugins and those the active profile installed in [store]: an installed
- * plugin replaces the bundled one with its id. Installs, removals and the sideload opt-in apply to the profile
- * [activeProfileId] names at the time. Installs from the registry are verified by [registry]; sideloads need the
- * opt-in.
+ * Keeps [catalog] in step with the plugins the active profile installed in [store]. The app ships none: each comes
+ * from the signed registry, which [registry] verifies, or from a file, which needs the opt-in. Installs, removals
+ * and the opt-in apply to the profile [activeProfileId] names at the time. On first launch the user picks the
+ * providers they use ([installFromRegistry]); after that, [restoreProviders] fetches any provider an account needs.
  */
 @Suppress("TooManyFunctions")
 class PluginManager(
     private val store: PluginStore,
     private val catalog: ProviderCatalog,
     private val registry: RegistryClient,
-    private val bundled: List<PluginManifest>,
     private val providerFor: (PluginManifest) -> DevOpsProvider,
     private val clock: Clock = Clock.System,
     private val activeProfileId: Flow<String> = flowOf(Profile.DEFAULT_ID),
@@ -106,7 +106,7 @@ class PluginManager(
     /** The profile plugins [catalog] was last given; null before the first apply. */
     private val applied = MutableStateFlow<ProfilePlugins?>(null)
 
-    private val effective = MutableStateFlow(bundled.map { Plugin(it, PluginSource.BUNDLED) })
+    private val effective = MutableStateFlow(emptyList<Plugin>())
     private val status = MutableStateFlow<RegistryStatus>(RegistryStatus.Unchecked)
 
     /** Every plugin in use, by name. */
@@ -115,6 +115,15 @@ class PluginManager(
     val registryStatus: StateFlow<RegistryStatus> = status.asStateFlow()
 
     val allowSideload = profilePlugins.map { it.allowSideload }
+
+    /**
+     * Whether the user still has to pick the providers they use: nothing installed in any profile, and no pick
+     * made before. The app has no plugins of its own, so until then it has nothing to show.
+     */
+    val needsProviderChoice: Flow<Boolean> =
+        store.state.map { state ->
+            !state.providersChosen && state.installed.isEmpty() && state.profiles.values.all { it.installed.isEmpty() }
+        }
 
     /** Applies the stored plugins now and whenever they change. Until the first apply, [catalog] isn't ready. */
     fun start(scope: CoroutineScope) {
@@ -141,12 +150,40 @@ class PluginManager(
     }
 
     private fun apply(profile: ProfilePlugins) {
-        val installed = profile.installed.mapNotNull { stored -> stored.toPlugin() }
-        val byId = bundled.associate { it.id to Plugin(it, PluginSource.BUNDLED) } + installed.associateBy { it.id }
-        val plugins = byId.values.sortedBy { it.manifest.name.lowercase() }
+        val plugins = pluginsOf(profile)
         effective.value = plugins
+        val providers = providersOf(plugins, profile)
+        catalog.replace(providers.providers, providers.choices)
+        applied.value = profile
+    }
+
+    /**
+     * Profile [profileId]'s providers and choices, as its own plugins make them, to check it in the background while
+     * another is shown. The active profile's are the catalog's own.
+     */
+    suspend fun providersFor(profileId: String): ProfileProviders {
+        if (profileId == this.profileId.first()) {
+            awaitApplied()
+            return ProfileProviders(catalog.providers.value, catalog.choices.value)
+        }
+        val profile = store.state.first().of(profileId)
+        return providersOf(pluginsOf(profile), profile)
+    }
+
+    /** The plugins [profile] installed, by name. */
+    private fun pluginsOf(profile: ProfilePlugins): List<Plugin> =
+        profile.installed
+            .mapNotNull { stored -> stored.toPlugin() }
+            .associateBy { it.id }
+            .values
+            .sortedBy { it.manifest.name.lowercase() }
+
+    private fun providersOf(
+        plugins: List<Plugin>,
+        profile: ProfilePlugins,
+    ): ProfileProviders {
         val providerIds = plugins.associate { it.id to it.manifest.providerId() }
-        catalog.replace(
+        return ProfileProviders(
             plugins.associate { plugin -> plugin.manifest.providerId() to providerFor(plugin.manifest) },
             ProviderChoices(
                 off = profile.off.mapNotNull { providerIds[it] }.toSet(),
@@ -157,7 +194,6 @@ class PluginManager(
                         }.toMap(),
             ),
         )
-        applied.value = profile
     }
 
     /** Fetches the signed index. A failure leaves installed plugins as they are. */
@@ -216,7 +252,75 @@ class PluginManager(
         }
     }
 
-    /** Removes an installed plugin; a bundled one with the same id takes its place again. */
+    /**
+     * Downloads [ids] from the registry, checks each against the signed index, and installs them for every
+     * profile, and as where new profiles start. Nothing is installed unless all of them verify. Marks the
+     * providers as chosen, so the first-launch picker doesn't come back.
+     */
+    suspend fun installFromRegistry(ids: Collection<String>): Result<Unit> =
+        runCatching {
+            val index = checkRegistry().getOrThrow()
+            val wanted = ids.toSet()
+            val entries = index.plugins.filter { it.id in wanted }
+            val missing = wanted - entries.map { it.id }.toSet()
+            if (missing.isNotEmpty()) throw RegistryException("The registry has no ${missing.sorted().joinToString()}.")
+            val downloaded = entries.map { entry -> registry.manifest(entry).getOrThrow().toInstalled() }
+            store.update { state ->
+                state.copy(
+                    installed = state.installed.merging(downloaded),
+                    profiles =
+                        state.profiles.mapValues { (_, plugins) ->
+                            plugins.copy(installed = plugins.installed.merging(downloaded))
+                        },
+                    providersChosen = true,
+                )
+            }
+        }
+
+    /**
+     * Installs from the registry every plugin a profile's accounts use but the profile doesn't have, by profile id:
+     * accounts connected while the app still shipped its own plugins have none installed. A profile without its own
+     * plugins gets them where profiles start. Does nothing, and needs no network, when nothing is missing.
+     */
+    suspend fun restoreProviders(inUse: Map<String, Set<String>>): Result<Unit> =
+        runCatching {
+            val state = store.state.first()
+            val missing =
+                inUse
+                    .mapValues { (profileId, ids) ->
+                        val have =
+                            state
+                                .of(profileId)
+                                .installed
+                                .mapNotNull { it.toPlugin()?.id }
+                                .toSet()
+                        ids - have
+                    }.filterValues { it.isNotEmpty() }
+            if (missing.isEmpty()) {
+                if (inUse.values.any { it.isNotEmpty() } && !state.providersChosen) {
+                    store.update { it.copy(providersChosen = true) }
+                }
+                return@runCatching
+            }
+            val index = checkRegistry().getOrThrow()
+            val wanted = missing.values.flatten().toSet()
+            val downloaded =
+                index.plugins
+                    .filter { it.id in wanted }
+                    .associate { entry -> entry.id to registry.manifest(entry).getOrThrow().toInstalled() }
+            store.update { current ->
+                missing.entries.fold(current.copy(providersChosen = true)) { next, (profileId, ids) ->
+                    val add = ids.mapNotNull { downloaded[it] }
+                    if (profileId in next.profiles) {
+                        next.updating(profileId) { it.copy(installed = it.installed.merging(add)) }
+                    } else {
+                        next.copy(installed = next.installed.merging(add))
+                    }
+                }
+            }
+        }
+
+    /** Removes an installed plugin; its accounts stay saved, waiting for it to be installed again. */
     suspend fun remove(id: String) {
         store.updateProfile(profileId.first()) { plugins ->
             plugins.copy(installed = plugins.installed.filterNot { it.toPlugin()?.id == id })
@@ -227,15 +331,20 @@ class PluginManager(
         store.updateProfile(profileId.first()) { it.copy(allowSideload = allow) }
     }
 
-    /** Ids that removing an installed plugin falls back to, rather than taking the provider away. */
-    val bundledIds: Set<String> = bundled.map { it.id }.toSet()
-
     private companion object {
         const val CHECK_INTERVAL_MS = 24 * 60 * 60 * 1000L
     }
 }
 
 private fun List<Plugin>.byId(id: String): Plugin? = firstOrNull { it.id == id }
+
+private fun VerifiedManifest.toInstalled() = InstalledPlugin(json, PluginSource.REGISTRY, sha256)
+
+/** These plugins with [added] in place of any with the same id. */
+private fun List<InstalledPlugin>.merging(added: List<InstalledPlugin>): List<InstalledPlugin> {
+    val ids = added.mapNotNull { it.toPlugin()?.id }.toSet()
+    return filterNot { it.toPlugin()?.id in ids } + added
+}
 
 private suspend fun PluginStore.updateProfile(
     profileId: String,

@@ -1,10 +1,7 @@
 package dev.dache.app.ui.chart
 
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.text.TextMeasurer
@@ -73,55 +70,5 @@ fun DrawScope.drawCategoryLabels(
             drawText(layout, topLeft = Offset(x, plot.bottom + gap))
             rightLimit = x
         }
-    }
-}
-
-/** A rectangle whose top corners are rounded (the data end) and bottom corners square (the baseline). */
-fun topRoundedRect(
-    left: Float,
-    top: Float,
-    right: Float,
-    bottom: Float,
-    radius: Float,
-): Path {
-    val r = minOf(radius, (bottom - top) / 2f, (right - left) / 2f)
-    return Path().apply {
-        addRoundRect(
-            RoundRect(
-                left = left,
-                top = top,
-                right = right,
-                bottom = bottom,
-                topLeftCornerRadius = CornerRadius(r),
-                topRightCornerRadius = CornerRadius(r),
-                bottomLeftCornerRadius = CornerRadius.Zero,
-                bottomRightCornerRadius = CornerRadius.Zero,
-            ),
-        )
-    }
-}
-
-/** Same, rounded on the right end for horizontal bars. */
-fun rightRoundedRect(
-    left: Float,
-    top: Float,
-    right: Float,
-    bottom: Float,
-    radius: Float,
-): Path {
-    val r = minOf(radius, (bottom - top) / 2f, (right - left) / 2f)
-    return Path().apply {
-        addRoundRect(
-            RoundRect(
-                left = left,
-                top = top,
-                right = right,
-                bottom = bottom,
-                topLeftCornerRadius = CornerRadius.Zero,
-                topRightCornerRadius = CornerRadius(r),
-                bottomLeftCornerRadius = CornerRadius.Zero,
-                bottomRightCornerRadius = CornerRadius(r),
-            ),
-        )
     }
 }

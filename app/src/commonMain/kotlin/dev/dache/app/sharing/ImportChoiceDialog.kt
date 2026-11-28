@@ -12,7 +12,6 @@ import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -35,6 +34,7 @@ import dev.dache.app.resources.import_received_title
 import dev.dache.app.resources.import_replace
 import dev.dache.app.resources.import_replace_body
 import dev.dache.app.resources.import_replace_confirm
+import dev.dache.app.ui.components.DacheTextButton
 import dev.dache.core.model.Profile
 import org.jetbrains.compose.resources.stringResource
 
@@ -108,7 +108,7 @@ fun ImportChoiceDialog(
             }
         },
         confirmButton = {
-            TextButton(
+            DacheTextButton(
                 onClick = {
                     onImport(into?.let { ImportTarget.Existing(it.id, mode) } ?: ImportTarget.NewProfile)
                 },
@@ -119,7 +119,7 @@ fun ImportChoiceDialog(
                 )
             }
         },
-        dismissButton = { TextButton(onClick = onCancel) { Text(stringResource(Res.string.import_cancel)) } },
+        dismissButton = { DacheTextButton(onClick = onCancel) { Text(stringResource(Res.string.import_cancel)) } },
     )
 }
 

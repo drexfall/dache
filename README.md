@@ -11,7 +11,8 @@ One dashboard for the hosting, DNS, CI, server and uptime services you use. Kotl
 | `core` | KMP (Android + JVM). Unified models, `DevOpsProvider`, mock providers, cross-provider linking, dashboard and account repositories, `TokenVault` (Tink + Keystore on Android, libsecret `secret-tool` on Linux). |
 | `plugin-api` | KMP. The plugin manifest schema (`PluginManifest`) and its strict JSON codec. No code runs from a manifest. |
 | `plugin-runtime` | KMP. The declarative engine: manifest validator, mapping expressions, `ManifestProvider` (a `DevOpsProvider` that runs a manifest), and the HTTP layer with `HostGuard`, `AuthInjector` and redaction. Ktor with OkHttp on both targets. |
-| `plugin-registry` | KMP. Bundled plugins. Manifests live in `plugin-registry/manifests/*.json` and are compiled into the app at build time. |
+| `plugin-registry` | KMP. Installs, updates and verifies plugins from the signed registry, per profile. The app ships no plugins of its own. |
+| `plugin-fixtures` | KMP, tests only. Copies of the registry's manifests (`plugin-fixtures/manifests/*.json`) that the tests run against. |
 | `tools/plugin-cli` | JVM command line for plugin authors: `validate`, `test` against recorded responses, `run` against the live API. |
 | `app` | KMP Compose Multiplatform UI: sidebar navigation (overview + one page per account), Canvas charts, adaptive phone/desktop layouts. Also the desktop entry point (`jvmMain/Main.kt`). |
 | `androidApp` | Android shell: `Application`, `MainActivity`, and three Glance home-screen widgets (status summary, deploys, monitors). |
@@ -28,14 +29,14 @@ export JAVA_HOME=~/.local/share/JetBrains/Toolbox/apps/android-studio/jbr   # ad
 ./gradlew test                      # shared unit tests on Android (host JVM) and desktop
 DACHE_RENDER_DIR=/tmp/shots ./gradlew :app:jvmTest --tests '*RenderScreens*'  # screenshots with mock data
 ./gradlew ktlintCheck detekt        # lint
-./gradlew :tools:plugin-cli:run --args="validate plugin-registry/manifests/netlify.json"
+./gradlew :tools:plugin-cli:run --args="validate plugin-fixtures/manifests/netlify.json"
 ```
 
 `test <manifest> --fixtures <dir>` runs a manifest against recorded responses and prints the token check and the models it produced. A request's response is the file `<dir>/<host><path>.json`, or `<host><path>?<query>.json` for one exact query (parameters sorted by name), with a status before `.json` (`….403.json`) to answer with it. A request with no file gets a 404. Add `--setting key=value` for each account setting the manifest asks for.
 
 `schema/manifest.schema.json` is the JSON Schema for manifests, generated from plugin-api with `dache-plugin schema`; a test fails when it goes stale. Point a manifest's `$schema` at it and editors complete keys, kinds, fields and capabilities. It checks shape only; `validate` also checks hosts, expressions and placeholders.
 
-`run <manifest> --token-env VAR` does the same against the live API, with the token read from environment variable `VAR` so it stays out of shell history: `NETLIFY_TOKEN=… ./gradlew :tools:plugin-cli:run --args="run $PWD/plugin-registry/manifests/netlify.json --token-env NETLIFY_TOKEN"`.
+`run <manifest> --token-env VAR` does the same against the live API, with the token read from environment variable `VAR` so it stays out of shell history: `NETLIFY_TOKEN=… ./gradlew :tools:plugin-cli:run --args="run $PWD/plugin-fixtures/manifests/netlify.json --token-env NETLIFY_TOKEN"`.
 
 The registry side: `keygen <file>` writes a new Ed25519 signing key to `<file>` (owner-only) and prints the public key to pin in the app; `index <registry-dir> --out <dir>` builds `index.json` from `plugins/<id>/manifest.json`, copying each manifest beside it under its version with its SHA-256; `sign <file> --key-env VAR` writes `<file>.sig`. The registry itself is the separate `drexfall/dache-plugins` repo, whose CI runs these.
 
@@ -61,11 +62,11 @@ Every provider is a plugin: one JSON manifest that names the hosts it may call, 
 
 ## Plugin registry
 
-Besides the bundled plugins, the app installs plugins from the signed registry ([`drexfall/dache-plugins`](https://github.com/drexfall/dache-plugins)). The app pins the registry's Ed25519 public key (`RegistryKeys`), checks the signature of `index.json`, refuses an index older than the last one it accepted, and checks each manifest's SHA-256 against the index before installing. An installed plugin replaces the bundled one with the same id; removing it brings the bundled one back.
+Every plugin comes from the signed registry ([`drexfall/dache-plugins`](https://github.com/drexfall/dache-plugins)); the app ships none. On first launch it asks which providers the user works with and installs their plugins, and it can't be used until the registry is reachable. Accounts connected while the app still shipped plugins get theirs from the registry on the next start. The app pins the registry's Ed25519 public key (`RegistryKeys`), checks the signature of `index.json`, refuses an index older than the last one it accepted, and checks each manifest's SHA-256 against the index before installing. Removing a plugin keeps its accounts, which wait for it to be installed again.
 
 Once a day the app checks the registry and installs updates that keep a plugin's hosts and auth. An update that changes either waits for the user to approve it again.
 
-**Plugins** in the sidebar lists the plugins in use (built in, from the registry, or from a link or file), updates, and registry plugins not installed yet. Installing shows a consent screen first: the hosts the plugin contacts (an update marks new ones), how it sends the token, what it asks for and shows, its publisher, and whether the registry verified it. Plugins from a link or file need **Install from outside the registry** switched on, are marked unverified, and need an extra confirmation.
+**Plugins**, under Edit profile, lists the profile's plugins (from the registry, or from a link or file), updates, and registry plugins not installed yet. Installing shows a consent screen first: the hosts the plugin contacts (an update marks new ones), how it sends the token, what it asks for and shows, its publisher, and whether the registry verified it. Plugins from a link or file need **Install from outside the registry** switched on, are marked unverified, and need an extra confirmation.
 
 ## Background checks
 

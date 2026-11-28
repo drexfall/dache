@@ -2,6 +2,7 @@ package dev.dache.plugin.registry
 
 import dev.dache.core.model.ProviderId
 import dev.dache.core.model.StatusLevel
+import dev.dache.plugin.fixtures.FixturePlugins
 import dev.dache.plugin.runtime.http.createPluginHttpClient
 import io.ktor.client.engine.mock.MockEngine
 import io.ktor.client.engine.mock.respond
@@ -50,7 +51,7 @@ class StatusPageTest {
                     respond(summary, HttpStatusCode.OK, headersOf(HttpHeaders.ContentType, "application/json"))
                 }
             val cloudflare =
-                BundledPlugins
+                FixturePlugins
                     .providers(
                         MapTokenVault(),
                         createPluginHttpClient(engine),
@@ -78,7 +79,7 @@ class StatusPageTest {
     @Test
     fun everyStatuspageProviderHasAStatusSection() {
         val withStatus =
-            BundledPlugins.manifests
+            FixturePlugins.manifests
                 .filter { it.status != null }
                 .map { it.id }
                 .toSet()
