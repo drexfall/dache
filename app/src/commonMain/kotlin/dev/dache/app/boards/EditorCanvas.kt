@@ -60,6 +60,7 @@ import androidx.compose.ui.unit.dp
 import dev.dache.app.resources.Res
 import dev.dache.app.resources.editor_canvas_empty
 import dev.dache.app.resources.widget_select
+import dev.dache.app.ui.components.ContextMenuArea
 import dev.dache.app.ui.theme.LocalChartColors
 import dev.dache.core.boards.BoardGrid
 import dev.dache.core.boards.Widget
@@ -162,14 +163,21 @@ fun EditorCanvas(
                         )
                     }
                     WidgetGrid(state.widgets, layout, metrics, minRows = rows) { widget, _ ->
-                        CanvasItem(
-                            widget = widget,
-                            selected = widget.id == state.selectedId,
-                            dragging = widget.id == state.drag?.widget?.id,
-                            dashboard = dashboard,
-                            now = now,
-                            onSelect = { state.select(widget.id) },
-                        )
+                        // A right click selects the widget too, so the properties show what the menu acts on.
+                        ContextMenuArea(
+                            canvasWidgetMenu(widget, state),
+                            onOpen = { state.select(widget.id) },
+                        ) { menuActions ->
+                            CanvasItem(
+                                widget = widget,
+                                selected = widget.id == state.selectedId,
+                                dragging = widget.id == state.drag?.widget?.id,
+                                dashboard = dashboard,
+                                now = now,
+                                onSelect = { state.select(widget.id) },
+                                modifier = menuActions,
+                            )
+                        }
                     }
                     val selected = state.selectedId?.let { layout[it] }
                     if (selected != null && state.drag == null) SelectionFrame(metrics.rect(selected))
@@ -187,6 +195,7 @@ private fun CanvasItem(
     dashboard: DashboardState,
     now: kotlin.time.Instant,
     onSelect: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = LocalChartColors.current
     val title = widget.displayTitle()
@@ -205,7 +214,7 @@ private fun CanvasItem(
     }
     val value = remember(widget, dashboard, now) { WidgetData.evaluate(widget, dashboard, now) }
     Box(
-        Modifier.fillMaxSize().semantics {
+        modifier.fillMaxSize().semantics {
             this.selected = selected
             contentDescription = title
             onClick(selectLabel) {

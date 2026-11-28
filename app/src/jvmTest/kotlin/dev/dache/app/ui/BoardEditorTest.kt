@@ -19,6 +19,7 @@ import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
 import dev.dache.app.boards.BoardActions
 import dev.dache.app.boards.BoardEditorScreen
 import dev.dache.app.boards.Layout
@@ -396,5 +397,29 @@ class BoardEditorTest {
         val resized = harness.placed("a")
         assertTrue(resized.span > alphaSize.span, "wider: $resized")
         assertEquals(alphaSize.height, resized.height, "the right edge only changes the width")
+    }
+
+    @Test
+    fun rightClickingAWidgetSelectsItAndOffersItsMenu() {
+        val harness = show(listOf(alpha, beta))
+
+        fun choose(
+            widget: String,
+            entry: String,
+        ) {
+            rule.onNodeWithContentDescription(widget).performMouseInput { rightClick() }
+            rule.onNodeWithText(entry).performClick()
+            rule.waitForIdle()
+        }
+
+        rule.onNodeWithContentDescription("Beta").performMouseInput { rightClick() }
+        rule.onNodeWithContentDescription("Beta").assertIsSelected()
+        rule.onNodeWithText("Duplicate").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("a", "b", "new-0"), harness.order())
+        assertTrue(harness.placed("new-0").let { copy -> listOf("a", "b").none { harness.placed(it).overlaps(copy) } })
+
+        choose("Alpha", "Remove widget")
+        assertEquals(listOf("b", "new-0"), harness.order())
     }
 }

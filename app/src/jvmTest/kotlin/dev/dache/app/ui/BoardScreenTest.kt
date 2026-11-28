@@ -7,12 +7,15 @@ import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performMouseInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.rightClick
 import dev.dache.app.boards.BoardActions
 import dev.dache.app.boards.BoardScreen
 import dev.dache.app.boards.Layout
@@ -101,10 +104,14 @@ class BoardScreenTest {
 
         override fun delete() = Unit
 
+        var saved: List<Widget>? = null
+
         override fun saveWidgets(
             widgets: List<Widget>,
             layouts: Map<Orientation, Layout>,
-        ) = Unit
+        ) {
+            saved = widgets
+        }
 
         override fun newWidgetId() = "new"
 
@@ -213,5 +220,38 @@ class BoardScreenTest {
         rule.onNodeWithContentDescription("Edit").performClick()
         rule.waitForIdle()
         assertEquals(listOf("s", null), harness.edits)
+    }
+
+    @Test
+    fun rightClickingAWidgetEditsCopiesOrRemovesIt() {
+        val sites = Widget("s", Datapoint.SITES, WidgetChart.LIST)
+        val harness = show(Board("b", "Ops", "default", listOf(sites)))
+
+        fun choose(entry: String) {
+            rule.onNodeWithText("Sites").performMouseInput { rightClick() }
+            rule.onNodeWithText(entry).performClick()
+            rule.waitForIdle()
+        }
+
+        choose("Edit widget")
+        choose("Edit board")
+        assertEquals(listOf("s", null), harness.edits)
+
+        choose("Duplicate")
+        assertEquals(listOf("s", "new"), harness.saved.orEmpty().map { it.id })
+
+        // Removing asks first: cancelling keeps the widget, confirming takes it off.
+        choose("Remove widget")
+        rule.onNodeWithText("Remove Sites?").assertExists()
+        rule.onNodeWithText("Cancel").performClick()
+        rule.waitForIdle()
+        assertEquals(listOf("s", "new"), harness.saved.orEmpty().map { it.id })
+        choose("Remove widget")
+        rule.onAllNodesWithText("Remove widget").onLast().performClick()
+        rule.waitForIdle()
+        assertEquals(emptyList(), harness.saved)
+
+        choose("Name and icon")
+        rule.onNodeWithText("Save").assertExists()
     }
 }
