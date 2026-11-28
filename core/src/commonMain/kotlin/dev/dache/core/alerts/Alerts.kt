@@ -3,9 +3,16 @@ package dev.dache.core.alerts
 import dev.dache.core.dashboard.latestPerWorkflow
 import dev.dache.core.model.DeployStatus
 import dev.dache.core.model.MonitorStatus
+import dev.dache.core.model.Profiles
 import dev.dache.core.model.ProviderSnapshot
 import dev.dache.core.model.ResourceRef
+import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flatMapLatest
+import kotlinx.coroutines.flow.map
+import kotlinx.serialization.Serializable
 
 enum class AlertKind { DEPLOY_FAILED, MONITOR_DOWN, CI_FAILED }
 
@@ -23,9 +30,11 @@ data class Alert(
 )
 
 /**
- * What background checks do. Off until the user turns them on, which is also when platforms ask for permission
- * to notify. [intervalMinutes] is at least [MIN_INTERVAL_MINUTES], the shortest period Android allows.
+ * What background checks do, for one profile. Off until the user turns them on, which is also when platforms ask
+ * for permission to notify. [intervalMinutes] is at least [MIN_INTERVAL_MINUTES], the shortest period Android
+ * allows.
  */
+@Serializable
 data class AlertSettings(
     val enabled: Boolean = false,
     val intervalMinutes: Int = MIN_INTERVAL_MINUTES,
@@ -44,6 +53,44 @@ data class AlertSettings(
         const val MIN_INTERVAL_MINUTES = 15
         val INTERVALS = listOf(15, 30, 60, 180)
     }
+}
+
+/**
+ * Each profile's alert settings, and the problems the last check already reported. Reported keys name their
+ * account, so one set serves every profile.
+ */
+interface ProfileAlertStore {
+    fun alertSettings(profileId: String): Flow<AlertSettings>
+
+    suspend fun setAlertSettings(
+        profileId: String,
+        settings: AlertSettings,
+    )
+
+    /** Keys reported so far, or null before the first check, which only records what is already wrong. */
+    suspend fun reportedAlerts(): Set<String>?
+
+    suspend fun setReportedAlerts(keys: Set<String>)
+
+    /** Forgets the settings of every profile not in [profileIds], such as one that was deleted. */
+    suspend fun keepProfiles(profileIds: Set<String>) = Unit
+}
+
+/** [store] seen through the active profile in [profiles]: its settings, following every switch. */
+class ActiveProfileAlertStore(
+    private val store: ProfileAlertStore,
+    private val profiles: Flow<Profiles>,
+) : AlertStore {
+    private val activeId = profiles.map { it.active.id }.distinctUntilChanged()
+
+    @OptIn(ExperimentalCoroutinesApi::class)
+    override val alertSettings: Flow<AlertSettings> = activeId.flatMapLatest { store.alertSettings(it) }
+
+    override suspend fun setAlertSettings(settings: AlertSettings) = store.setAlertSettings(activeId.first(), settings)
+
+    override suspend fun reportedAlerts(): Set<String>? = store.reportedAlerts()
+
+    override suspend fun setReportedAlerts(keys: Set<String>) = store.setReportedAlerts(keys)
 }
 
 /** Alert settings and the problems the last check already reported. */

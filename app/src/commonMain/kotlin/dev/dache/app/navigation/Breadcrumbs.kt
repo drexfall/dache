@@ -26,8 +26,9 @@ import dev.dache.app.resources.Res
 import dev.dache.app.resources.breadcrumb_current
 import dev.dache.app.resources.breadcrumb_settings
 import dev.dache.app.resources.nav_boards_header
-import dev.dache.app.resources.nav_manage_accounts
 import dev.dache.app.resources.nav_plugins
+import dev.dache.app.resources.preferences_title
+import dev.dache.app.resources.profile_edit
 import dev.dache.app.service.pageTitle
 import dev.dache.core.dashboard.DashboardState
 import dev.dache.core.model.ProviderId
@@ -102,8 +103,9 @@ private fun crumbLabel(
     state: DashboardState,
 ): String =
     when (destination) {
-        Destination.ManageAccounts -> stringResource(Res.string.nav_manage_accounts)
-        Destination.Plugins -> stringResource(Res.string.nav_plugins)
+        Destination.EditProfile -> stringResource(Res.string.profile_edit)
+        Destination.Preferences -> stringResource(Res.string.preferences_title)
+        Destination.Plugins, is Destination.PluginSettings -> pluginCrumb(destination, state)
         is Destination.Account ->
             state.accounts
                 .firstOrNull { it.id == destination.accountId }
@@ -131,4 +133,18 @@ private fun crumbProvider(
             state.accounts.firstOrNull { it.id == destination.accountId }?.let { it.providerId to it.id }
         is Destination.Resource -> destination.ref.providerId to destination.ref.accountId
         else -> null
+    }
+
+/** The plugins page, or the name of the plugin whose settings are open. */
+@Composable
+private fun pluginCrumb(
+    destination: Destination,
+    state: DashboardState,
+): String =
+    if (destination is Destination.PluginSettings) {
+        state.pages.keys
+            .firstOrNull { it.id == destination.pluginId }
+            ?.displayName ?: destination.pluginId
+    } else {
+        stringResource(Res.string.nav_plugins)
     }

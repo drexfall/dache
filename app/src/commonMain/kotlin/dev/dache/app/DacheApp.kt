@@ -18,7 +18,6 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import dev.dache.app.account.AccountScreen
 import dev.dache.app.account.AccountSettingsScreen
-import dev.dache.app.accounts.AccountsScreen
 import dev.dache.app.accounts.AccountsViewModel
 import dev.dache.app.accounts.AddAccountFlow
 import dev.dache.app.accounts.TokenCheckState
@@ -50,8 +49,9 @@ import dev.dache.app.navigation.keepingBoards
 import dev.dache.app.navigation.pop
 import dev.dache.app.navigation.push
 import dev.dache.app.navigation.sidebarEntry
-import dev.dache.app.plugins.PluginsScreen
-import dev.dache.app.plugins.PluginsViewModel
+import dev.dache.app.preferences.PreferencesScreen
+import dev.dache.app.profiles.EditProfileActions
+import dev.dache.app.profiles.EditProfileScreen
 import dev.dache.app.profiles.ProfilesViewModel
 import dev.dache.app.resource.ResourceScreen
 import dev.dache.app.security.AppLockCard
@@ -72,17 +72,20 @@ import dev.dache.app.ui.layout.FormFactor
 import dev.dache.app.ui.layout.LocalFormFactor
 import dev.dache.app.ui.theme.DacheTheme
 import dev.dache.core.alerts.AlertSettings
+import dev.dache.core.boards.Board
 import dev.dache.core.dashboard.DashboardState
 import dev.dache.core.model.AccountSetting
 import dev.dache.core.model.ActionInfo
 import dev.dache.core.model.ActionTarget
 import dev.dache.core.model.ConnectedAccount
+import dev.dache.core.model.ProviderIcon
 import dev.dache.core.model.Resource
 import dev.dache.core.model.ServiceResource
 import dev.dache.core.model.TokenPermission
 import dev.dache.core.security.IntegrityChecker
 import dev.dache.core.security.IntegritySignal
 import dev.dache.core.settings.AppLockSettings
+import dev.dache.plugin.runtime.providerId
 import kotlinx.coroutines.launch
 
 /**
@@ -139,19 +142,6 @@ private fun actionsViewModel(
 private fun ActionDialogHost(viewModel: ActionsViewModel) {
     val step by viewModel.state.collectAsStateWithLifecycle()
     step?.let { ActionDialog(it, viewModel) }
-}
-
-@Composable
-private fun PluginsPage(
-    container: AppContainer,
-    onOpenMenu: (() -> Unit)?,
-) {
-    val pluginsViewModel =
-        viewModel {
-            PluginsViewModel(container.plugins, container.registryClient, container.accountRepository.accounts)
-        }
-    val pluginsState by pluginsViewModel.state.collectAsStateWithLifecycle()
-    PluginsScreen(pluginsViewModel, pluginsState, onOpenMenu)
 }
 
 private fun backgroundCard(
@@ -224,7 +214,7 @@ private fun DacheContent(
             )
         }
     val actionsViewModel = viewModel { actionsViewModel(container, platform.lockAuthenticator) }
-    val profilesViewModel = viewModel { ProfilesViewModel(container.accountRepository) }
+    val profilesViewModel = viewModel { ProfilesViewModel(container.accountRepository) { container.deleteProfile(it) } }
     val profiles by profilesViewModel.profiles.collectAsStateWithLifecycle()
     val boardsViewModel = viewModel { BoardsViewModel(container.boardRepository) }
     val boards by boardsViewModel.boards.collectAsStateWithLifecycle()
@@ -241,9 +231,8 @@ private fun DacheContent(
     val destination = stack.current
     val navigator = remember(stackState) { StateNavigator(stackState) }
     val open: (Destination) -> Unit = { stack = stack.push(it) }
-    // Here rather than in the sidebar: on a phone the drawer closes while the file is picked, and the result
-    // has to come back to something still on screen.
-    val importBoard = rememberBoardImport(boardsViewModel) { open(Destination.Board(it.id)) }
+    // Here rather than on the page that asks for it, so the result always comes back to something on screen.
+    val pickBoardFile = rememberBoardImport(boardsViewModel) { open(Destination.Board(it.id)) }
 
     LaunchedEffect(accountsViewModel) {
         accountsViewModel.connected.collect { open(Destination.Account(it.id)) }
@@ -268,34 +257,65 @@ private fun DacheContent(
             LocalProviderIcons provides providerIcons,
         ) {
             ExternalLinkHost(confirm = confirmLinks, onStopAsking = { container.setConfirmExternalLinks(false) }) {
-                val sidebar: @Composable (onPicked: () -> Unit) -> Unit = { onPicked ->
+                val sidebar: @Composable (
+                    onPicked: () -> Unit,
+                    collapsed: Boolean,
+                    onToggleCollapsed: () -> Unit,
+                ) -> Unit = { onPicked, collapsed, onToggleCollapsed ->
                     Sidebar(
+                        collapsed = collapsed,
+                        onToggleCollapsed = onToggleCollapsed,
                         state = state,
                         current = destination.sidebarEntry,
                         onSelect = {
                             open(it)
                             onPicked()
                         },
-                        onAddAccount = {
-                            accountsViewModel.startAdding()
-                            onPicked()
-                        },
                         profiles = profiles,
                         profileActions = profilesViewModel.actions,
+                        onEditProfile = {
+                            open(Destination.EditProfile)
+                            onPicked()
+                        },
+                        onOpenPreferences = {
+                            open(Destination.Preferences)
+                            onPicked()
+                        },
                         boards = boards.orEmpty(),
-                        onNewBoard = {
-                            boardsViewModel.create {
-                                open(Destination.Board(it.id))
-                                open(Destination.BoardEditor(it.id))
-                            }
-                            onPicked()
-                        },
-                        onImportBoard = {
-                            importBoard()
-                            onPicked()
-                        },
                     )
                 }
+                val editProfileActions =
+                    object : EditProfileActions {
+                        override fun rename(name: String) = profilesViewModel.rename(profiles.active.id, name)
+
+                        override fun setPicture(picture: ProviderIcon?) =
+                            profilesViewModel.setPicture(profiles.active.id, picture)
+
+                        override fun addAccount() = accountsViewModel.startAdding()
+
+                        override fun removeAccount(account: ConnectedAccount) = accountsViewModel.remove(account)
+
+                        override fun moveAccount(
+                            account: ConnectedAccount,
+                            profileId: String,
+                        ) = profilesViewModel.moveAccount(account, profileId)
+
+                        override fun openAccountSettings(account: ConnectedAccount) =
+                            open(Destination.AccountSettings(account.id))
+
+                        override fun openBoard(board: Board) = open(Destination.Board(board.id))
+
+                        override fun editBoard(board: Board) = open(Destination.BoardEditor(board.id))
+
+                        // A new board opens in the editor; closing it comes back here.
+                        override fun newBoard() = boardsViewModel.create { open(Destination.BoardEditor(it.id)) }
+
+                        override fun deleteBoard(board: Board) = boardsViewModel.delete(board.id)
+
+                        override fun importBoard() = pickBoardFile()
+
+                        override fun openPlugins() = open(Destination.Plugins)
+                    }
                 val page: @Composable (onOpenMenu: (() -> Unit)?) -> Unit = { onOpenMenu ->
                     when (val target = destination) {
                         // Shown for a moment, until the boards load and the first one takes its place.
@@ -350,25 +370,35 @@ private fun DacheContent(
                                 initialSelection = target.widgetId,
                                 onClose = { stack = stack.pop() },
                             )
-                        Destination.Plugins -> PluginsPage(container, onOpenMenu)
-                        Destination.ManageAccounts ->
-                            AccountsScreen(
+                        Destination.Plugins, is Destination.PluginSettings ->
+                            PluginPages(
+                                container,
+                                target,
+                                onOpenMenu,
+                                open,
+                            )
+                        Destination.EditProfile ->
+                            EditProfileScreen(
+                                profiles = profiles,
                                 accounts = accountsState.accounts,
+                                boards = boards.orEmpty(),
+                                actions = editProfileActions,
                                 isRefreshing = state.isRefreshing,
                                 onRefresh = dashboardViewModel::refresh,
                                 onOpenMenu = onOpenMenu,
-                                onAddAccount = accountsViewModel::startAdding,
-                                onRemove = accountsViewModel::remove,
-                                profiles = profiles,
-                                onMove = profilesViewModel::moveAccount,
-                                onOpenSettings = { open(Destination.AccountSettings(it.id)) },
+                                alertsCard = backgroundCard(container, platform.backgroundChecks),
+                            )
+                        Destination.Preferences ->
+                            PreferencesScreen(
                                 confirmExternalLinks = confirmLinks,
                                 onConfirmExternalLinksChange = container::setConfirmExternalLinks,
+                                isRefreshing = state.isRefreshing,
+                                onRefresh = dashboardViewModel::refresh,
+                                onOpenMenu = onOpenMenu,
                                 securityCard = {
                                     IntegrityNote(platform.signals)
                                     securityCard?.invoke()
                                 },
-                                backgroundCard = backgroundCard(container, platform.backgroundChecks),
                                 writeLog = writeLog,
                             )
                     }

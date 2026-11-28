@@ -14,11 +14,13 @@ import kotlin.math.roundToInt
 
 /**
  * Returns a function that asks the user for an image and passes its bytes to [onPicked], or null when the file
- * can't be read or is larger than [maxBytes]. Nothing is called when the user cancels.
+ * can't be read or is larger than [maxBytes]. Nothing is called when the user cancels. [title] heads the file
+ * dialog where the platform shows one.
  */
 @Composable
 expect fun rememberImageFilePicker(
     maxBytes: Int,
+    title: String,
     onPicked: (ByteArray?) -> Unit,
 ): () -> Unit
 

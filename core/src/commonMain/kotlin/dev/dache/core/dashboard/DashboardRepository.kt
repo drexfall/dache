@@ -141,7 +141,12 @@ class DashboardRepository(
     }
 
     val state: StateFlow<DashboardState> =
-        combine(fetched, accountRepository.activeAccounts, catalog.providers, refreshedAt) { state, accounts, _, at ->
+        combine(
+            fetched,
+            accountRepository.activeAccounts,
+            combine(catalog.providers, catalog.choices) { _, _ -> },
+            refreshedAt,
+        ) { state, accounts, _, at ->
             view(state, accounts, at)
         }.stateIn(scope, SharingStarted.Eagerly, DashboardState())
 
@@ -153,7 +158,11 @@ class DashboardRepository(
     ): DashboardState {
         val ids = accounts.map { it.id }.toSet()
         val results = state.results.filter { it.account.id in ids }.map(::resolveProvider)
-        val pages = catalog.providers.value.mapValues { (_, provider) -> provider.pages }
+        val choices = catalog.choices.value
+        val pages =
+            catalog.providers.value.mapValues { (id, provider) ->
+                provider.pages.filter { it.id !in choices.hiddenPages(id) }
+            }
         val inUse = accounts.map { it.providerId }.toSet()
         val statuses =
             state.statuses.values
@@ -251,7 +260,7 @@ class DashboardRepository(
         val provider = catalog[account.providerId] ?: return failed(ProviderError.NotFound())
         val result =
             try {
-                provider.fetchSnapshot(account)
+                provider.fetchSnapshot(account, catalog.choices.value.hiddenPages(account.providerId))
             } catch (e: CancellationException) {
                 throw e
             } catch (e: Exception) {

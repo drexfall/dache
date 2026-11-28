@@ -10,7 +10,7 @@ interface AppNavigator {
     /** Opens the resource's own page, extending the breadcrumb from the current page. */
     fun openResource(ref: ResourceRef)
 
-    fun openManageAccounts()
+    fun openEditProfile()
 }
 
 val LocalAppNavigator = staticCompositionLocalOf<AppNavigator> { error("No AppNavigator provided") }

@@ -40,6 +40,8 @@ data class PluginsUiState(
     val registry: RegistryStatus = RegistryStatus.Unchecked,
     val allowSideload: Boolean = false,
     val work: PluginWork = PluginWork(),
+    /** Ids of the plugins the active profile turned off. */
+    val off: Set<String> = emptySet(),
 ) {
     private val index = (registry as? RegistryStatus.Ready)?.index
 
@@ -60,8 +62,14 @@ class PluginsViewModel(
     private val work = MutableStateFlow(PluginWork())
 
     val state: StateFlow<PluginsUiState> =
-        combine(manager.plugins, manager.registryStatus, manager.allowSideload, work, ::PluginsUiState)
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PluginsUiState())
+        combine(
+            manager.plugins,
+            manager.registryStatus,
+            manager.allowSideload,
+            work,
+            manager.choices.off,
+            ::PluginsUiState,
+        ).stateIn(viewModelScope, SharingStarted.WhileSubscribed(STOP_TIMEOUT_MS), PluginsUiState())
 
     val bundledIds: Set<String> get() = manager.bundledIds
 

@@ -8,9 +8,11 @@ import dev.dache.core.account.AccountStore
 import dev.dache.core.account.ProfileStore
 import dev.dache.core.actions.ActionService
 import dev.dache.core.actions.WriteLog
+import dev.dache.core.alerts.ActiveProfileAlertStore
 import dev.dache.core.alerts.AlertSettings
 import dev.dache.core.alerts.AlertStore
 import dev.dache.core.alerts.BackgroundCheck
+import dev.dache.core.alerts.ProfileAlertStore
 import dev.dache.core.boards.BoardRepository
 import dev.dache.core.boards.BoardStore
 import dev.dache.core.dashboard.DashboardRepository
@@ -32,6 +34,8 @@ import dev.dache.plugin.runtime.http.createPluginHttpClient
 import dev.dache.plugin.runtime.providerFor
 import io.ktor.client.HttpClient
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import org.jetbrains.compose.resources.getString
 
@@ -41,7 +45,8 @@ class AppStores(
     /** Usually the same store as [accounts], so profiles and their accounts are kept together. */
     val profiles: ProfileStore,
     val settings: SettingsStore,
-    val alerts: AlertStore,
+    /** Alert settings per profile; [AppContainer.alertStore] shows the active profile's. */
+    val alerts: ProfileAlertStore,
     val writeLog: WriteLog,
     val plugins: PluginStore,
     /** The last refresh, shown until the first one of this process finishes. */
@@ -67,7 +72,8 @@ class AppContainer(
     private val httpClient: HttpClient = createPluginHttpClient(),
 ) {
     val settingsStore: SettingsStore = stores.settings
-    val alertStore: AlertStore = stores.alerts
+    val alertStore: AlertStore = ActiveProfileAlertStore(stores.alerts, stores.profiles.profiles)
+    private val profileAlerts: ProfileAlertStore = stores.alerts
     val writeLog: WriteLog = stores.writeLog
     private val accountStore = stores.accounts
     private val pluginStore = stores.plugins
@@ -85,6 +91,7 @@ class AppContainer(
             registry = registryClient,
             bundled = BundledPlugins.manifests,
             providerFor = { providerFor(it, vault, httpClient, requestLogger) },
+            activeProfileId = stores.profiles.profiles.map { it.active.id },
         ).apply { start(scope) }
 
     val accountRepository = AccountRepository(accountStore, vault, catalog, profileStore = stores.profiles)
@@ -135,5 +142,22 @@ class AppContainer(
     /** Fire-and-forget refresh for entry points outside the UI tree, e.g. a keyboard shortcut. */
     fun refreshInBackground() {
         scope.launch { dashboardRepository.refresh() }
+    }
+
+    /**
+     * Deletes profile [id] with its accounts, and forgets the plugins and alert settings it kept. Returns whether it
+     * was deleted: the last profile can't be.
+     */
+    suspend fun deleteProfile(id: String): Boolean {
+        if (!accountRepository.deleteProfile(id)) return false
+        val left =
+            accountRepository.profiles
+                .first()
+                .all
+                .map { it.id }
+                .toSet()
+        plugins.keepProfiles(left)
+        profileAlerts.keepProfiles(left)
+        return true
     }
 }

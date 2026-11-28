@@ -34,7 +34,7 @@ class StateNavigator(
 
     override fun openResource(ref: ResourceRef) = open(Destination.Resource(ref))
 
-    override fun openManageAccounts() = open(Destination.ManageAccounts)
+    override fun openEditProfile() = open(Destination.EditProfile)
 
     private fun open(destination: Destination) {
         stack.value = stack.value.push(destination)

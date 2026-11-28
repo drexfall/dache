@@ -34,3 +34,24 @@ private fun page(
         permissions = shown.flatMap { it.permissions }.toSet(),
     )
 }
+
+/**
+ * Keys of the resources that only pages in [hiddenPages] show, so a refresh can leave them out. A resource no
+ * page shows is always fetched: other pages and charts may rely on it.
+ */
+internal fun hiddenResourceKeys(
+    manifest: PluginManifest,
+    hiddenPages: Set<String>,
+): Set<String> {
+    if (hiddenPages.isEmpty()) return emptySet()
+    val pagesByKey: Map<String, Set<String>> =
+        if (manifest.pages.isNotEmpty()) {
+            manifest.pages
+                .flatMap { page -> page.resources.map { key -> key to page.id } }
+                .groupBy({ it.first }, { it.second })
+                .mapValues { it.value.toSet() }
+        } else {
+            manifest.resources.filter { it.onPages }.associate { it.key to setOf(it.key) }
+        }
+    return pagesByKey.filterValues { hiddenPages.containsAll(it) }.keys
+}

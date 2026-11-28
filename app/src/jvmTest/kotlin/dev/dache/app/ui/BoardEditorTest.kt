@@ -154,7 +154,7 @@ class BoardEditorTest {
 
         override fun openResource(ref: ResourceRef) = error("the editor opened a resource")
 
-        override fun openManageAccounts() = error("the editor opened account settings")
+        override fun openEditProfile() = error("the editor opened the profile")
     }
 
     private fun SemanticsNodeInteraction.bounds(): Rect = fetchSemanticsNode().boundsInRoot
