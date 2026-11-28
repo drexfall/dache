@@ -33,6 +33,7 @@ import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
@@ -222,11 +223,12 @@ fun BoardEditorPage(
     onClose: () -> Unit,
 ) {
     board ?: return
+    val close by rememberUpdatedState(onClose)
     key(board.id) {
         BoardEditorScreen(
             board = board,
             dashboard = state,
-            actions = remember(board.id) { viewModel.actionsFor(board.id, onDeleted = onClose) },
+            actions = remember(board.id) { viewModel.actionsFor(board.id, onDeleted = { close() }) },
             initialSelection = initialSelection,
             onClose = onClose,
         )
