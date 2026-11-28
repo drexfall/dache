@@ -172,7 +172,8 @@ class BoardEditorTest {
         val harness = show(emptyList())
         rule.onNodeWithText("Board").assertExists()
 
-        rule.onNodeWithContentDescription("Add Failing sites as List").performClick()
+        // The library scrolls, and how much fits depends on the machine's fonts: bring the tile into view first.
+        rule.onNodeWithContentDescription("Add Failing sites as List").performScrollTo().performClick()
         rule.waitForIdle()
 
         val widget = harness.saved.orEmpty().single()
@@ -319,7 +320,8 @@ class BoardEditorTest {
     @Test
     fun aLibraryWidgetDraggedWithTheMouseLandsWhereItsDropped() {
         val harness = show(listOf(alpha, beta))
-        val tile = rule.onNodeWithContentDescription("Add Sites as List").bounds()
+        // In view first: with some fonts the tile sits below the fold, where a press lands on nothing.
+        val tile = rule.onNodeWithContentDescription("Add Sites as List").performScrollTo().bounds()
         val target = rule.onNodeWithContentDescription("Beta").bounds()
 
         rule.onRoot().performMouseInput {
